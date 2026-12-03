@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Open mSupply Hub Monitoring Dashboard — Fulfillment, Stock-Take &amp; Rx Time-Series</title>
+  <title>M-Supply Monitoring Dashboard — Fulfillment, Stock-Take &amp; Rx Time-Series</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -730,6 +730,45 @@
       } catch (e) {}
     }
 
+    const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
+    const LAST_ACTIVITY_KEY = 'msupply_last_activity_v1';
+    let inactivityTimer = null;
+    let lastThrottleMs = 0;
+
+    function recordActivity() {
+      const now = Date.now();
+      if (now - lastThrottleMs < 1000) return;
+      lastThrottleMs = now;
+      try { localStorage.setItem(LAST_ACTIVITY_KEY, String(now)); } catch (e) {}
+      resetInactivityTimer();
+    }
+
+    function stopInactivityTimer() {
+      if (inactivityTimer) {
+        clearTimeout(inactivityTimer);
+        inactivityTimer = null;
+      }
+    }
+
+    function performAutoLogout() {
+      stopInactivityTimer();
+      if (!getSavedSession()) return;
+      clearSession();
+      try { localStorage.removeItem(LAST_ACTIVITY_KEY); } catch (e) {}
+      document.getElementById('loginPassword').value = '';
+      applyAuthUI(null);
+      const errEl = document.getElementById('loginError');
+      errEl.textContent = 'Signed out automatically after 5 minutes of inactivity.';
+      errEl.classList.remove('hidden');
+      showToast('Session expired due to 5 minutes of inactivity.');
+    }
+
+    function resetInactivityTimer() {
+      stopInactivityTimer();
+      if (!getSavedSession()) return;
+      inactivityTimer = setTimeout(performAutoLogout, INACTIVITY_LIMIT_MS);
+    }
+
     function applyAuthUI(user) {
       const gate = document.getElementById('loginGate');
       const pill = document.getElementById('userSessionPill');
@@ -739,7 +778,10 @@
         pill.classList.remove('hidden');
         pill.classList.add('flex');
         label.textContent = user.displayName;
+        try { localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now())); } catch (e) {}
+        resetInactivityTimer();
       } else {
+        stopInactivityTimer();
         gate.classList.remove('hidden');
         pill.classList.add('hidden');
         pill.classList.remove('flex');
@@ -1526,8 +1568,37 @@
         showToast(`Theme switched to ${e.target.options[e.target.selectedIndex].text}`);
       });
 
-      // Initialize Login Gate
-      applyAuthUI(getSavedSession());
+      // Initialize Login Gate (with 5-min inactivity check)
+      let initialUser = getSavedSession();
+      if (initialUser) {
+        try {
+          const lastAct = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0);
+          if (lastAct && Date.now() - lastAct >= INACTIVITY_LIMIT_MS) {
+            clearSession();
+            initialUser = null;
+          }
+        } catch (e) {}
+      }
+      applyAuthUI(initialUser);
+
+      ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(evt => {
+        window.addEventListener(evt, () => {
+          if (getSavedSession()) recordActivity();
+        }, { passive: true });
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && getSavedSession()) {
+          try {
+            const lastAct = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0);
+            if (lastAct && Date.now() - lastAct >= INACTIVITY_LIMIT_MS) {
+              performAutoLogout();
+              return;
+            }
+          } catch (e) {}
+          resetInactivityTimer();
+        }
+      });
 
       document.getElementById('togglePwdBtn').addEventListener('click', () => {
         const pwdInput = document.getElementById('loginPassword');
@@ -1557,7 +1628,9 @@
 
       document.getElementById('logoutBtn').addEventListener('click', () => {
         clearSession();
+        try { localStorage.removeItem(LAST_ACTIVITY_KEY); } catch (e) {}
         document.getElementById('loginPassword').value = '';
+        document.getElementById('loginError').classList.add('hidden');
         applyAuthUI(null);
         showToast('Signed out of M-Supply Monitor');
       });
