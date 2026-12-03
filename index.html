@@ -8,9 +8,11 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap" />
   <style>
     :root, html[data-theme="light"] {
+      --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+      --font-serif: "Source Serif 4", ui-serif, Georgia, serif;
       --bg-page: #f1f5f9;
       --bg-card: #ffffff;
       --bg-subtle: #f8fafc;
@@ -22,6 +24,8 @@
       --header-sub: #a7f3d0;
     }
     html[data-theme="dark"] {
+      --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+      --font-serif: "Source Serif 4", ui-serif, Georgia, serif;
       --bg-page: #0b1120;
       --bg-card: #111827;
       --bg-subtle: #1e293b;
@@ -32,15 +36,23 @@
       --header-text: #f8fafc;
       --header-sub: #5eead4;
     }
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
     body {
-      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: var(--font-sans);
       background-color: var(--bg-page) !important;
       color: var(--text-main) !important;
       -webkit-tap-highlight-color: transparent;
       transition: background-color 0.2s ease, color 0.2s ease;
     }
-    h1, h2, h3 {
+    h1, h2, h3, .font-serif-display {
+      font-family: var(--font-serif);
       letter-spacing: -0.015em;
+    }
+    #kpiFulfillmentRate, #kpiAlertCount, #kpiStocktakeFacilities, #kpiTotalRx, #hubOpenFollowupsCount, #hubSupportQueriesCount {
+      font-family: var(--font-serif);
     }
     header.app-header {
       background: var(--header-bg) !important;
@@ -1212,6 +1224,7 @@
                 <th class="px-3.5 py-2.5">Username / Email</th>
                 <th class="px-3 py-2.5">Display Name</th>
                 <th class="px-3 py-2.5">Role</th>
+                <th class="px-3 py-2.5">Password (Supervisor View)</th>
                 <th class="px-3.5 py-2.5 text-right">Action</th>
               </tr>
             </thead>
@@ -1566,21 +1579,25 @@
     async function renderAdminUsers() {
       const tbody = document.getElementById('adminUsersTableBody');
       if (!tbody) return;
-      let usersList = AUTH_USERS.map(u => ({ id: u.username, username: u.username, display_name: u.displayName, role: u.role, isLocal: true }));
+      let usersList = AUTH_USERS.map(u => ({
+        id: u.username, username: u.username, display_name: u.displayName, role: u.role, password_note: u.password, isLocal: true
+      }));
 
       if (sbActive && sbClient) {
         const { data, error } = await sbClient.from('user_profiles').select('*').order('created_at', { ascending: false });
         if (!error && data) {
-          usersList = data.map(u => ({ id: u.id, username: u.username, display_name: u.display_name, role: u.role, isLocal: false }));
+          usersList = data.map(u => ({
+            id: u.id, username: u.username, display_name: u.display_name, role: u.role, password_note: u.password_note || '', isLocal: false
+          }));
         }
       }
 
       if (!usersList.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-xs text-slate-500">No user profiles found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-xs text-slate-500">No user profiles found.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = usersList.map(u => `
+      tbody.innerHTML = usersList.map((u, idx) => `
         <tr>
           <td class="px-3.5 py-2 font-mono text-[11px] font-semibold text-slate-900">${u.username}</td>
           <td class="px-3 py-2 text-slate-700">${u.display_name}</td>
@@ -1591,11 +1608,38 @@
               <option value="Admin" ${u.role === 'Admin' ? 'selected' : ''}>Admin</option>
             </select>
           </td>
-          <td class="px-3.5 py-2 text-right">
+          <td class="px-3 py-2">
+            ${u.password_note
+              ? `<div class="inline-flex items-center gap-1.5">
+                   <span id="admPwdText-${idx}" data-pwd="${u.password_note}" class="font-mono text-[11px] text-slate-700">••••••••</span>
+                   <button type="button" data-toggle-adm-pwd="${idx}" class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100">Show</button>
+                 </div>`
+              : '<span class="text-[10px] text-slate-400">Set in Supabase Auth</span>'}
+          </td>
+          <td class="px-3.5 py-2 text-right space-x-1.5">
+            <button type="button" data-copy-cred="${idx}" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-100">Copy</button>
             <span class="text-[10px] font-medium text-slate-400">${u.isLocal ? 'Local' : 'Supabase'}</span>
           </td>
         </tr>
       `).join('');
+
+      tbody.querySelectorAll('[data-toggle-adm-pwd]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const span = document.getElementById(`admPwdText-${btn.dataset.toggleAdmPwd}`);
+          if (!span) return;
+          const showing = btn.textContent === 'Hide';
+          span.textContent = showing ? '••••••••' : span.dataset.pwd;
+          btn.textContent = showing ? 'Show' : 'Hide';
+        });
+      });
+
+      tbody.querySelectorAll('[data-copy-cred]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const u = usersList[Number(btn.dataset.copyCred)];
+          const msg = `Username: ${u.username} | Role: ${u.role}` + (u.password_note ? ` | Password: ${u.password_note}` : '');
+          copyText(msg, `Copied credentials for ${u.display_name}`);
+        });
+      });
 
       tbody.querySelectorAll('[data-adm-role]').forEach(sel => {
         sel.addEventListener('change', async () => {
@@ -3299,7 +3343,8 @@
               id: data.user.id,
               username: rawUsername,
               display_name: displayName,
-              role
+              role,
+              password_note: password
             }, { onConflict: 'id' });
           }
           document.getElementById('adminAddUserForm').reset();
