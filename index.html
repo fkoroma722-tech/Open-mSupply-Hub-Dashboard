@@ -344,6 +344,19 @@
         </div>
       </div>
 
+      <!-- Data Bundle Expiry & Open Security Alert Banner -->
+      <div id="opsWarningBanner" class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-start sm:items-center gap-2.5">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+            <i data-lucide="shield-alert" class="h-4 w-4"></i>
+          </span>
+          <div id="opsWarningText" class="text-xs text-amber-950 space-y-0.5"></div>
+        </div>
+        <button type="button" onclick="switchTab('hubops')" class="shrink-0 rounded-xl bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800 transition">
+          Open Hub Operations &rarr;
+        </button>
+      </div>
+
       <!-- 1. TOP REAL-TIME FULFILLMENT & NETWORK KPI STRIP -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <!-- KPI 1: Real-Time Fulfillment Rate -->
@@ -558,6 +571,7 @@
               <div class="inline-flex rounded-xl bg-slate-100 p-1">
                 <button type="button" id="facViewPerfBtn" class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition">Performance &amp; Stock-Take</button>
                 <button type="button" id="facViewProfileBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Facility Profiles</button>
+                <button type="button" id="facViewDistrictBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">District Scorecard</button>
               </div>
             </div>
             <p class="text-xs text-slate-500">Inspect stock-take compliance, adoption scores, and facility hardware/SIM profiles</p>
@@ -663,6 +677,38 @@
           </div>
         </div>
       </div>
+      <!-- District & Facility-Type Scorecard View -->
+      <div id="districtScorecardView" class="hidden space-y-3">
+        <div class="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-800">Group Scorecard By:</span>
+            <select id="scorecardGroupBy" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+              <option value="district">District</option>
+              <option value="region">Region</option>
+              <option value="type">Facility Type (Hospital, CHC, CHP, MCHP, Clinic)</option>
+            </select>
+          </div>
+          <span id="scorecardCountLabel" class="text-xs font-semibold text-slate-500">0 groups</span>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">District / Group</th>
+                  <th class="px-3 py-3 text-center">Facilities / Devices</th>
+                  <th class="px-3 py-3 text-center">Avg Perf. Score</th>
+                  <th class="px-3 py-3 text-right">Stock-Take %</th>
+                  <th class="px-3 py-3 text-right">Fulfillment %</th>
+                  <th class="px-3 py-3 text-right">Avg Sync</th>
+                  <th class="px-4 py-3 text-right">Total Rx</th>
+                </tr>
+              </thead>
+              <tbody id="districtScorecardBody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ================= STOCKOUT ALERTS TAB ================= -->
@@ -686,6 +732,18 @@
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- Silent / Zero-Sync Escalation & Focal-Person Quick-Call List -->
+      <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Silent Site Escalation &amp; Focal-Person Quick-Call List</h3>
+            <p class="text-[11px] text-slate-500">Dispensaries with 0 sync days in the selected filter, paired with Facility Profile contacts</p>
+          </div>
+          <span id="silentSitesCountBadge" class="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">0 silent sites</span>
+        </div>
+        <div id="silentEscalationList" class="divide-y divide-slate-100 max-h-72 overflow-y-auto"></div>
       </div>
 
       <div id="fullAlertsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -1292,6 +1350,34 @@
         </div>
       </div>
 
+      <!-- Automatic Email Alert Settings (Supervisor Only) -->
+      <div id="autoEmailSettingsCard" class="hidden rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Automatic Background Email Alerts</h2>
+            <p class="text-xs text-slate-500">Configure recipients for automatic daily emails when a tablet data bundle is &le; 5 days from expiring or facilities go inactive</p>
+          </div>
+          <span class="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-1 text-[11px] font-bold text-teal-800">Supervisor Only</span>
+        </div>
+        <form id="autoEmailForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <div class="sm:col-span-2">
+            <label for="autoEmailRecipients" class="block text-[11px] font-semibold text-slate-700 mb-1">Recipient Emails (comma-separated)</label>
+            <input id="autoEmailRecipients" type="text" placeholder="e.g. fkoroma722@gmail.com, supervisor@mohs.gov.sl" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
+          </div>
+          <div>
+            <label for="autoEmailBundleDays" class="block text-[11px] font-semibold text-slate-700 mb-1">Bundle Warning (days before)</label>
+            <input id="autoEmailBundleDays" type="number" min="1" max="30" value="5" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
+          </div>
+          <div class="flex items-end gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2 cursor-pointer">
+              <input id="autoEmailEnabled" type="checkbox" checked class="h-4 w-4 accent-teal-600 rounded" />
+              <span>Enabled</span>
+            </label>
+            <button type="submit" class="ml-auto rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700">Save</button>
+          </div>
+        </form>
+      </div>
+
       <!-- Supabase Backend Database Connection (Supervisor Only) -->
       <div id="supabaseConfigCard" class="hidden rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1789,6 +1875,16 @@
       }).join('');
     }
 
+    async function loadAutoEmailSettings() {
+      if (!sbActive || !sbClient) return;
+      const { data } = await sbClient.from('alert_settings').select('*').eq('id', 1).maybeSingle();
+      if (data) {
+        document.getElementById('autoEmailRecipients').value = data.recipient_emails || '';
+        document.getElementById('autoEmailBundleDays').value = data.bundle_warn_days ?? 5;
+        document.getElementById('autoEmailEnabled').checked = data.auto_email_enabled !== false;
+      }
+    }
+
     async function renderAdminUsers() {
       const tbody = document.getElementById('adminUsersTableBody');
       if (!tbody) return;
@@ -2040,6 +2136,8 @@
         if (isSup) renderAdminUsers();
         document.getElementById('userAuditLogCard').classList.toggle('hidden', !isSup);
         if (isSup) renderAuditLogs();
+        document.getElementById('autoEmailSettingsCard').classList.toggle('hidden', !isSup);
+        if (isSup) loadAutoEmailSettings();
         document.getElementById('csvRoleLockBadge').textContent = isSup ? 'Unlocked (Supervisor)' : 'Locked (Supervisor Only)';
         try { localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now())); } catch (e) {}
         resetInactivityTimer();
@@ -2367,6 +2465,7 @@
     }
 
     function renderOverview() {
+      renderOpsWarningBanner();
       const filtered = getFilteredRecords();
       const alerts = computeAlerts(filtered);
       const facilities = computeFacilityMetrics(filtered);
@@ -2655,6 +2754,106 @@
       });
     }
 
+    function renderOpsWarningBanner() {
+      const banner = document.getElementById('opsWarningBanner');
+      const textEl = document.getElementById('opsWarningText');
+      if (!banner || !textEl) return;
+      const ops = loadHubOps();
+      const warnings = [];
+
+      if (ops.bundleStatus === 'Expired / Suspended') {
+        warnings.push('<strong>Tablet Data Bundle Expired/Suspended:</strong> Renew bundle immediately to prevent sync blackouts.');
+      } else if (ops.nextBundleDate) {
+        const diffDays = Math.ceil((new Date(ops.nextBundleDate) - new Date()) / 86400000);
+        if (diffDays < 0) {
+          warnings.push(`<strong>Tablet Data Bundle Overdue (${ops.nextBundleDate}):</strong> Renewal date has passed.`);
+        } else if (diffDays <= 5 || ops.bundleStatus === 'Due Soon') {
+          warnings.push(`<strong>Data Bundle Expiring Soon:</strong> Next renewal scheduled for <strong>${ops.nextBundleDate}</strong> (${diffDays}d remaining).`);
+        }
+      }
+
+      const openSec = (ops.securityAlerts || []).filter(a => a.status !== 'Completed');
+      if (openSec.length > 0) {
+        const staleCount = openSec.filter(a => a.date && ((Date.now() - new Date(a.date).getTime()) > 48 * 3600 * 1000)).length;
+        warnings.push(`<strong>${openSec.length} Open Device Security Alert${openSec.length > 1 ? 's' : ''}:</strong> ${staleCount ? `${staleCount} open >48h` : 'Needs Supervisor review'} (${openSec[0].eventType} at ${openSec[0].facility}).`);
+      }
+
+      if (!warnings.length) {
+        banner.classList.add('hidden');
+        return;
+      }
+      textEl.innerHTML = warnings.map(w => `<p>${w}</p>`).join('');
+      banner.classList.remove('hidden');
+    }
+
+    function renderDistrictScorecard(filteredRecords) {
+      const groupBy = document.getElementById('scorecardGroupBy')?.value || 'district';
+      const groups = new Map();
+      for (const r of filteredRecords) {
+        const key = groupBy === 'region'
+          ? (r.Region || 'Unknown')
+          : groupBy === 'type'
+            ? (r.Facility_Type || 'Hospital')
+            : (r.District || 'Unknown');
+        if (!groups.has(key)) groups.set(key, { name: key, rows: [], facilities: new Set(), devices: new Set() });
+        const g = groups.get(key);
+        g.rows.push(r);
+        g.facilities.add(r.Facility_Name);
+        g.devices.add(`${r.Facility_Name}::${r.device_name}`);
+      }
+
+      const list = [...groups.values()].map(g => {
+        const n = g.rows.length || 1;
+        const avgUsage = g.rows.reduce((s, x) => s + x.total_device_daily_usage, 0) / n;
+        const avgSync = g.rows.reduce((s, x) => s + x.total_days_sync, 0) / n;
+        const invRate = g.rows.filter(x => (x.stocktake + x.inv_adj + x.int_order + x.sup_inv) > 0).length / n;
+        const rxRate = g.rows.filter(x => x.rx_count > 0).length / n;
+        const avgScore = Math.round((avgUsage / 7) * 35 + (avgSync / 7) * 35 + invRate * 15 + rxRate * 15);
+
+        const facWithSt = new Set(g.rows.filter(x => x.stocktake > 0).map(x => x.Facility_Name)).size;
+        const stPct = g.facilities.size ? Math.round((facWithSt / g.facilities.size) * 100) : 0;
+
+        const ordered = g.rows.filter(x => x.int_order > 0);
+        const sumInt = ordered.reduce((s, x) => s + x.int_order, 0);
+        const sumSup = ordered.reduce((s, x) => s + Math.min(x.int_order, x.sup_inv), 0);
+        const totSup = g.rows.reduce((s, x) => s + x.sup_inv, 0);
+        const fulPct = sumInt > 0 ? Math.round((sumSup / sumInt) * 100) : (totSup > 0 ? 100 : 0);
+
+        const totRx = g.rows.reduce((s, x) => s + x.rx_count, 0);
+        return {
+          name: g.name,
+          facCount: g.facilities.size,
+          devCount: g.devices.size,
+          avgScore,
+          stPct,
+          fulPct,
+          avgSync,
+          totRx
+        };
+      }).sort((a, b) => b.avgScore - a.avgScore || b.totRx - a.totRx);
+
+      document.getElementById('scorecardCountLabel').textContent = `${list.length} group${list.length === 1 ? '' : 's'}`;
+      const tbody = document.getElementById('districtScorecardBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-xs text-slate-500">No records match the current filters.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(g => {
+        const badge = g.avgScore >= 70 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : g.avgScore >= 40 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 font-bold text-slate-900">${g.name}</td>
+            <td class="px-3 py-3 text-center text-slate-600">${g.facCount} / ${g.devCount}</td>
+            <td class="px-3 py-3 text-center"><span class="inline-block rounded-lg border px-2 py-0.5 font-bold ${badge}">${g.avgScore}/100</span></td>
+            <td class="px-3 py-3 text-right tabular-nums">${g.stPct}%</td>
+            <td class="px-3 py-3 text-right tabular-nums">${g.fulPct}%</td>
+            <td class="px-3 py-3 text-right tabular-nums">${g.avgSync.toFixed(1)} / 7d</td>
+            <td class="px-4 py-3 text-right font-bold text-slate-900 tabular-nums">${g.totRx.toLocaleString()}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function renderFacilities() {
       const filtered = getFilteredRecords();
       let list = computeFacilityMetrics(filtered);
@@ -2745,18 +2944,82 @@
       });
 
       renderFacilityProfilesDirectory();
+      renderDistrictScorecard(filtered);
+      const isPerf = currentFacSubView === 'perf';
       const isProfileView = currentFacSubView === 'profiles';
-      document.getElementById('facilitiesMobileCards').classList.toggle('hidden', isProfileView);
+      const isDistrictView = currentFacSubView === 'district';
+      document.getElementById('facilitiesMobileCards').classList.toggle('hidden', !isPerf);
       const desktopWrap = document.getElementById('facilitiesDesktopBody').closest('.rounded-2xl');
       if (desktopWrap) {
-        desktopWrap.classList.toggle('lg:block', !isProfileView);
-        desktopWrap.classList.toggle('hidden', isProfileView);
+        desktopWrap.classList.toggle('lg:block', isPerf);
+        desktopWrap.classList.toggle('hidden', !isPerf);
       }
       document.getElementById('facilityProfilesDirectory').classList.toggle('hidden', !isProfileView);
+      document.getElementById('districtScorecardView').classList.toggle('hidden', !isDistrictView);
+    }
+
+    function renderSilentEscalation(filtered) {
+      const savedProfiles = loadFacilityProfiles();
+      const silentMap = new Map();
+      for (const r of filtered) {
+        if (r.total_days_sync === 0) {
+          const key = `${r.Facility_Name}::${r.device_name}`;
+          if (!silentMap.has(key)) {
+            const prof = savedProfiles[key] || savedProfiles[r.Facility_Name] || {};
+            silentMap.set(key, {
+              facility: r.Facility_Name,
+              device: r.device_name,
+              district: r.District,
+              region: r.Region,
+              weeksSilent: 0,
+              focal: prof.focalPerson || '',
+              phone: prof.phoneContact || '',
+              sim: prof.simNumber || ''
+            });
+          }
+          silentMap.get(key).weeksSilent += 1;
+        }
+      }
+      const list = [...silentMap.values()].sort((a, b) => b.weeksSilent - a.weeksSilent || a.facility.localeCompare(b.facility));
+      document.getElementById('silentSitesCountBadge').textContent = `${list.length} silent site${list.length === 1 ? '' : 's'}`;
+      const el = document.getElementById('silentEscalationList');
+      if (!list.length) {
+        el.innerHTML = '<div class="p-4 text-center text-xs text-slate-500">All dispensaries in this filter have synced at least once.</div>';
+        return;
+      }
+      el.innerHTML = list.slice(0, 30).map(item => `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">${item.weeksSilent} wk${item.weeksSilent > 1 ? 's' : ''} silent</span>
+              <span class="text-xs font-bold text-slate-900">${item.facility}</span>
+              <span class="text-xs text-slate-500">&bull; ${item.device}</span>
+            </div>
+            <p class="text-[11px] text-slate-600">
+              ${item.district} &bull; Focal: <strong>${item.focal || 'Not recorded'}</strong>
+              ${item.phone ? ` &bull; <a href="tel:${item.phone}" class="font-semibold text-teal-700 underline">${item.phone}</a>` : ''}
+              ${item.sim ? ` &bull; SIM: <span class="font-mono">${item.sim}</span>` : ''}
+            </p>
+          </div>
+          <button type="button" data-escalate-fac="${encodeURIComponent(item.facility)}" class="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">Log Follow-Up Call</button>
+        </div>
+      `).join('');
+      el.querySelectorAll('[data-escalate-fac]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fac = decodeURIComponent(btn.dataset.escalateFac);
+          switchTab('hubops');
+          const sel = document.getElementById('fuFacility');
+          if (sel) sel.value = fac;
+          document.getElementById('fuMethod').value = 'Phone Call';
+          document.getElementById('fuOutcome').focus();
+          showToast(`Ready to log follow-up call for ${fac}`);
+        });
+      });
     }
 
     function renderAlerts() {
       const filtered = getFilteredRecords();
+      renderSilentEscalation(filtered);
       let alerts = computeAlerts(filtered);
       if (state.alertSeverityFilter !== 'ALL') {
         alerts = alerts.filter(a => a.severity === state.alertSeverityFilter);
@@ -3779,6 +4042,24 @@
         showToast(`Added local user ${displayName} (${role}).`);
       });
 
+      document.getElementById('autoEmailForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const recipients = document.getElementById('autoEmailRecipients').value.trim();
+        const warnDays = Math.max(1, Number(document.getElementById('autoEmailBundleDays').value) || 5);
+        const enabled = document.getElementById('autoEmailEnabled').checked;
+        if (sbActive && sbClient) {
+          const { error } = await sbClient.from('alert_settings').upsert({
+            id: 1,
+            recipient_emails: recipients,
+            bundle_warn_days: warnDays,
+            auto_email_enabled: enabled
+          }, { onConflict: 'id' });
+          if (error) { showToast('Save failed: ' + error.message); return; }
+        }
+        await logUserActivity('Updated Alert Settings', `Auto-email: ${enabled ? 'ON' : 'OFF'} (${warnDays}d warning) -> ${recipients || 'none'}`);
+        showToast('Saved automatic email alert settings.');
+      });
+
       document.getElementById('supabaseConfigForm').addEventListener('submit', async e => {
         e.preventDefault();
         const url = document.getElementById('sbUrlInput').value.trim();
@@ -3995,6 +4276,7 @@
         currentFacSubView = 'perf';
         document.getElementById('facViewPerfBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         renderFacilities();
       });
       ['profFilterSearch', 'profFilterDistrict', 'profFilterType', 'profFilterHardware', 'profPageSize'].forEach(id => {
@@ -4059,10 +4341,20 @@
         showToast('Saved dispensary device profile.');
       });
 
+      document.getElementById('scorecardGroupBy').addEventListener('change', () => renderDistrictScorecard(getFilteredRecords()));
+      document.getElementById('facViewDistrictBtn').addEventListener('click', () => {
+        currentFacSubView = 'district';
+        document.getElementById('facViewDistrictBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
+        document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        renderFacilities();
+      });
+
       document.getElementById('facViewProfileBtn').addEventListener('click', () => {
         currentFacSubView = 'profiles';
         document.getElementById('facViewProfileBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         renderFacilities();
       });
 
