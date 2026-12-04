@@ -1765,7 +1765,7 @@
             status: x.status, details: x.details
           }));
         }
-        saveHubOps(curOps);
+        saveHubOps(curOps, false);
         populateFilterDropdowns();
         renderActiveTab();
       } catch (err) {
@@ -3404,8 +3404,18 @@
       }
     }
 
-    function saveHubOps(data) {
+    function saveHubOps(data, syncToCloud = true) {
       try { localStorage.setItem(HUB_OPS_KEY, JSON.stringify(data)); } catch (e) {}
+      if (syncToCloud && sbActive && sbClient) {
+        sbClient.from('hub_operations_settings').upsert({
+          id: 1,
+          next_review_meeting_date: data.nextReviewMeetingDate || '',
+          next_review_meeting_note: data.nextReviewMeetingNote || '',
+          next_bundle_date: data.nextBundleDate || '',
+          bundle_status: data.bundleStatus || 'Active',
+          support_queries_this_week: data.supportQueriesThisWeek || 0
+        }, { onConflict: 'id' }).then(() => {}).catch(() => {});
+      }
     }
 
     function renderHubOps() {
