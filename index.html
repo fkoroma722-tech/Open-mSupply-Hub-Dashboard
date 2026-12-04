@@ -3578,7 +3578,11 @@
         const errEl = document.getElementById('loginError');
 
         if (sbActive && sbClient) {
-          const email = toAuthEmail(rawUser, 'msupply.org');
+          let email = toAuthEmail(rawUser, 'msupply.org');
+          try {
+            const { data: resolvedEmail } = await sbClient.rpc('resolve_login_email', { login_input: rawUser });
+            if (resolvedEmail) email = resolvedEmail;
+          } catch (e) {}
           let { data, error } = await sbClient.auth.signInWithPassword({ email, password: p });
           if (error && !rawUser.includes('@')) {
             const fallbackEmail = toAuthEmail(rawUser, 'msupply.local');
