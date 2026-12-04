@@ -1233,6 +1233,48 @@
         </div>
       </div>
 
+      <!-- User Activity & Audit Log (Supervisor Only) -->
+      <div id="userAuditLogCard" class="hidden rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">User Activity &amp; Audit Log</h2>
+            <p class="text-xs text-slate-500">Tracks who signed in, when they signed out, and every action performed in the system</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="refreshAuditLogsBtn" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Refresh</button>
+            <button type="button" id="exportAuditLogsBtn" class="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">Export Log CSV</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="auditSearchInput" type="search" placeholder="Filter by user, action, or details..." class="w-full sm:w-64 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800" />
+          <select id="auditActionFilter" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700">
+            <option value="ALL">All Actions</option>
+            <option value="Signed In">Signed In</option>
+            <option value="Signed Out">Signed Out</option>
+            <option value="Submitted Daily Entry">Daily Entry</option>
+            <option value="Submitted Weekly Entry">Weekly Entry</option>
+            <option value="Uploaded CSV">CSV Upload</option>
+            <option value="Updated Device Profile">Device Profile</option>
+            <option value="Hub Operations">Hub Operations</option>
+            <option value="Admin Settings">Admin Settings</option>
+            <option value="Generated Report">Generated Report</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-80 overflow-y-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead class="bg-slate-50 text-[11px] font-semibold uppercase text-slate-500 sticky top-0">
+              <tr>
+                <th class="px-3.5 py-2.5">Timestamp</th>
+                <th class="px-3 py-2.5">User &amp; Role</th>
+                <th class="px-3 py-2.5">Action</th>
+                <th class="px-3.5 py-2.5">Details</th>
+              </tr>
+            </thead>
+            <tbody id="auditLogTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Supabase Backend Database Connection (Supervisor Only) -->
       <div id="supabaseConfigCard" class="hidden rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1583,6 +1625,108 @@
       }
     }
 
+    const AUDIT_LOGS_KEY = 'msupply_user_audit_logs_v1';
+
+    function loadLocalAuditLogs() {
+      try {
+        const raw = localStorage.getItem(AUDIT_LOGS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { return []; }
+    }
+
+    function saveLocalAuditLogs(arr) {
+      try { localStorage.setItem(AUDIT_LOGS_KEY, JSON.stringify(arr.slice(0, 300))); } catch (e) {}
+    }
+
+    async function logUserActivity(action, details = '', explicitUser = null) {
+      const u = explicitUser || getSavedSession() || { username: 'unknown', displayName: 'Unknown', role: 'Staff' };
+      const entry = {
+        created_at: new Date().toISOString(),
+        username: u.username || 'unknown',
+        display_name: u.displayName || u.username || 'Unknown',
+        role: u.role || 'Staff',
+        action,
+        details
+      };
+      const local = loadLocalAuditLogs();
+      local.unshift(entry);
+      saveLocalAuditLogs(local);
+
+      if (sbActive && sbClient) {
+        try {
+          await sbClient.from('user_activity_logs').insert({
+            username: entry.username,
+            display_name: entry.display_name,
+            role: entry.role,
+            action: entry.action,
+            details: entry.details
+          });
+        } catch (err) {}
+      }
+      const cur = getSavedSession();
+      if (cur && cur.role === 'Supervisor' && state.activeTab === 'data') {
+        renderAuditLogs();
+      }
+    }
+
+    async function renderAuditLogs() {
+      const tbody = document.getElementById('auditLogTableBody');
+      if (!tbody) return;
+      let logs = loadLocalAuditLogs();
+
+      if (sbActive && sbClient) {
+        const { data, error } = await sbClient
+          .from('user_activity_logs')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200);
+        if (!error && data) logs = data;
+      }
+
+      const q = (document.getElementById('auditSearchInput')?.value || '').trim().toLowerCase();
+      const actFilter = document.getElementById('auditActionFilter')?.value || 'ALL';
+
+      const filtered = logs.filter(l => {
+        if (actFilter !== 'ALL') {
+          if (actFilter === 'Hub Operations' && !/Follow-Up|Device Alert|Support Query/i.test(l.action)) return false;
+          else if (actFilter === 'Admin Settings' && !/User Account|User Role/i.test(l.action)) return false;
+          else if (actFilter !== 'Hub Operations' && actFilter !== 'Admin Settings' && l.action !== actFilter) return false;
+        }
+        if (q) {
+          const hay = `${l.username} ${l.display_name} ${l.role} ${l.action} ${l.details}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-xs text-slate-500">No user activity logs found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.slice(0, 100).map(l => {
+        const ts = new Date(l.created_at).toLocaleString();
+        const badgeCls = /Signed In/.test(l.action)
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : /Signed Out|Auto-Logout/.test(l.action)
+            ? 'bg-slate-100 text-slate-700 border-slate-200'
+            : /Completed|Uploaded/.test(l.action)
+              ? 'bg-blue-50 text-blue-700 border-blue-200'
+              : 'bg-teal-50 text-teal-700 border-teal-200';
+        return `
+          <tr>
+            <td class="px-3.5 py-2 text-[11px] text-slate-500 whitespace-nowrap">${ts}</td>
+            <td class="px-3 py-2">
+              <span class="font-bold text-slate-900">${l.display_name}</span>
+              <span class="block text-[10px] text-slate-400">${l.username} &bull; ${l.role}</span>
+            </td>
+            <td class="px-3 py-2"><span class="inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${badgeCls}">${l.action}</span></td>
+            <td class="px-3.5 py-2 text-[11px] text-slate-700">${l.details || '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     async function renderAdminUsers() {
       const tbody = document.getElementById('adminUsersTableBody');
       if (!tbody) return;
@@ -1731,7 +1875,9 @@
 
     function performAutoLogout() {
       stopInactivityTimer();
-      if (!getSavedSession()) return;
+      const prevU = getSavedSession();
+      if (!prevU) return;
+      logUserActivity('Auto-Logout', 'Session expired after 5 minutes of inactivity', prevU);
       clearSession();
       try { localStorage.removeItem(LAST_ACTIVITY_KEY); } catch (e) {}
       document.getElementById('loginPassword').value = '';
@@ -1764,6 +1910,8 @@
         document.getElementById('supabaseConfigCard').classList.toggle('hidden', !isSup);
         document.getElementById('adminSettingsCard').classList.toggle('hidden', !isSup);
         if (isSup) renderAdminUsers();
+        document.getElementById('userAuditLogCard').classList.toggle('hidden', !isSup);
+        if (isSup) renderAuditLogs();
         document.getElementById('csvRoleLockBadge').textContent = isSup ? 'Unlocked (Supervisor)' : 'Locked (Supervisor Only)';
         try { localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now())); } catch (e) {}
         resetInactivityTimer();
@@ -3303,6 +3451,7 @@
           saveSession(userObj, remember);
           applyAuthUI(userObj);
           await syncFromSupabase();
+          await logUserActivity('Signed In', 'Authenticated via Supabase', userObj);
           showToast(`Signed in to Supabase as ${userObj.displayName}`);
           return;
         }
@@ -3316,7 +3465,30 @@
         errEl.classList.add('hidden');
         saveSession(match, remember);
         applyAuthUI(match);
+        logUserActivity('Signed In', 'Authenticated in Local Mode', match);
         showToast(`Signed in as ${match.displayName}`);
+      });
+
+      document.getElementById('refreshAuditLogsBtn').addEventListener('click', renderAuditLogs);
+      document.getElementById('auditSearchInput').addEventListener('input', renderAuditLogs);
+      document.getElementById('auditActionFilter').addEventListener('change', renderAuditLogs);
+      document.getElementById('exportAuditLogsBtn').addEventListener('click', async () => {
+        let logs = loadLocalAuditLogs();
+        if (sbActive && sbClient) {
+          const { data } = await sbClient.from('user_activity_logs').select('*').order('created_at', { ascending: false }).limit(1000);
+          if (data) logs = data;
+        }
+        if (!logs.length) { showToast('No audit logs to export.'); return; }
+        const csv = ['timestamp,username,display_name,role,action,details', ...logs.map(l =>
+          [l.created_at, l.username, l.display_name, l.role, l.action, `"${(l.details || '').replace(/"/g, '""')}"`].join(',')
+        )].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'msupply_user_activity_log.csv';
+        a.click();
+        URL.revokeObjectURL(url);
       });
 
       document.getElementById('adminAddUserForm').addEventListener('submit', async e => {
@@ -3361,6 +3533,7 @@
           }
           document.getElementById('adminAddUserForm').reset();
           await renderAdminUsers();
+          logUserActivity('Created User Account', `${rawUsername} (${displayName}) as ${role}`);
           showToast(`Created ${displayName} (${role}) in Supabase!`);
           return;
         }
@@ -3404,6 +3577,8 @@
       });
 
       document.getElementById('logoutBtn').addEventListener('click', async () => {
+        const prevU = getSavedSession();
+        if (prevU) await logUserActivity('Signed Out', 'Manual sign out', prevU);
         if (sbActive && sbClient) { try { await sbClient.auth.signOut(); } catch (err) {} }
         clearSession();
         try { localStorage.removeItem(LAST_ACTIVITY_KEY); } catch (e) {}
@@ -3476,6 +3651,7 @@
         document.getElementById('secCustomEventWrap').classList.add('hidden');
         document.getElementById('secEventType').value = 'SIM Removed';
         renderHubOps();
+        logUserActivity(status === 'Completed' ? 'Completed Device Alert' : 'Recorded Device Alert', `${document.getElementById('secFacility').value}: ${finalEventType}`);
         showToast(status === 'Completed' ? 'Device alert recorded and locked.' : 'Device alert recorded.');
       });
 
@@ -3495,6 +3671,7 @@
         saveHubOps(cur);
         document.getElementById('sqDetails').value = '';
         renderHubOps();
+        logUserActivity(status === 'Completed' ? 'Completed Support Query' : 'Logged Support Query', `${document.getElementById('sqFacility').value}: ${document.getElementById('sqCategory').value}`);
         showToast(status === 'Completed' ? 'Support query logged and locked.' : 'Support query logged.');
       });
       ['hubNextMeetingDate', 'hubNextMeetingNote', 'hubNextBundleDate', 'hubBundleStatus'].forEach(id => {
@@ -3546,6 +3723,7 @@
         saveHubOps(cur);
         document.getElementById('fuOutcome').value = '';
         renderHubOps();
+        logUserActivity('Added Follow-Up Log', `${document.getElementById('fuFacility').value} (${document.getElementById('fuMethod').value}, ${document.getElementById('fuAirtime').value})`);
         showToast('Follow-up log added.');
       });
 
@@ -3646,6 +3824,7 @@
         m.classList.add('hidden');
         m.classList.remove('flex');
         renderFacilityProfilesDirectory();
+        logUserActivity('Updated Device Profile', `${key} (Serial: ${all[key].serialNumber || '—'}, SIM: ${all[key].simNumber || '—'})`);
         showToast('Saved dispensary device profile.');
       });
 
@@ -4004,6 +4183,7 @@
           mergeManualEntriesIntoState();
           populateFilterDropdowns();
           renderActiveTab();
+          logUserActivity('Submitted Daily Entry', `${facName} — ${devName} (${formatDmy(parsedDate)}, Rx: ${base.rx_count})`);
           showToast(`Saved daily entry for ${formatDmy(parsedDate)} (${devName})`);
           return;
         }
@@ -4062,6 +4242,7 @@
         mergeManualEntriesIntoState();
         populateFilterDropdowns();
         renderActiveTab();
+        logUserActivity('Submitted Weekly Entry', `${facName} — ${devName} (${weekLabel}, Rx: ${newRec.rx_count})`);
         showToast(`Saved weekly entry for ${devName} (${weekLabel})`);
       });
 
@@ -4081,6 +4262,7 @@
           state.records = parsed;
           populateFilterDropdowns();
           renderActiveTab();
+          logUserActivity('Uploaded CSV', `Imported ${parsed.length} records from ${file.name}`);
           showToast(`Loaded ${parsed.length} records from ${file.name}`);
         };
         reader.readAsText(file);
@@ -4244,6 +4426,7 @@
           </div>
         `;
 
+        logUserActivity('Generated Report', filterScope);
         const rm = document.getElementById('reportModal');
         rm.classList.remove('hidden');
         rm.classList.add('flex');
