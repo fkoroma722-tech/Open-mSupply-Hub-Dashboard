@@ -1908,8 +1908,11 @@
             const idx = AUTH_USERS.findIndex(x => x.username === u.username);
             if (idx >= 0) AUTH_USERS.splice(idx, 1);
           } else if (sbActive && sbClient) {
-            const { error } = await sbClient.from('user_profiles').delete().eq('id', u.id);
-            if (error) { showToast('Delete failed: ' + error.message); return; }
+            const { error } = await sbClient.rpc('supervisor_delete_user', { target_user_id: u.id });
+            if (error) {
+              const fb = await sbClient.from('user_profiles').delete().eq('id', u.id);
+              if (fb.error) { showToast('Delete failed: ' + fb.error.message); return; }
+            }
           }
           await logUserActivity('Deleted User Account', `Removed ${u.username} (${u.display_name}, ${u.role})`);
           showToast(`Removed user account ${u.display_name}`);
@@ -3674,10 +3677,27 @@
             if (pwd) target.password = pwd;
           }
         } else if (sbActive && sbClient) {
-          const updates = { username, display_name: displayName, role };
-          if (pwd) updates.password_note = pwd;
-          const { error } = await sbClient.from('user_profiles').update(updates).eq('id', uid);
-          if (error) { showToast('Update failed: ' + error.message); return; }
+          if (pwd && pwd.length < 6) {
+            showToast('Password must be at least 6 characters.');
+            return;
+          }
+          const authEmail = toAuthEmail(username, 'msupply.org');
+          const { error } = await sbClient.rpc('supervisor_update_user', {
+            target_user_id: uid,
+            new_username: username,
+            new_auth_email: authEmail,
+            new_display_name: displayName,
+            new_role: role,
+            new_password: pwd || null
+          });
+          if (error) {
+            // Fallback to profile-only update if RPC not yet installed
+            const updates = { username, display_name: displayName, role };
+            if (pwd) updates.password_note = pwd;
+            const fb = await sbClient.from('user_profiles').update(updates).eq('id', uid);
+            if (fb.error) { showToast('Update failed: ' + fb.error.message); return; }
+            showToast('Updated profile (run latest supabase_setup.sql to also sync Auth password).');
+          }
         }
         const m = document.getElementById('editUserModal');
         m.classList.add('hidden');
