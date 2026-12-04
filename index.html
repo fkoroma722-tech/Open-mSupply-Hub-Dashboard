@@ -208,6 +208,10 @@
 
         <!-- Quick Dataset Status & User Session -->
         <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="offlineQueueBtn" class="hidden inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-200 transition">
+            <span class="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse"></span>
+            <span id="offlineQueueLabel">Offline (0 pending)</span>
+          </button>
           <span id="datasetBadge" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 border border-teal-200">
             <span class="h-1.5 w-1.5 rounded-full bg-teal-500"></span>
             <span id="recordCountLabel">184 records</span>
@@ -256,7 +260,16 @@
             <option value="NON_HIV_TB">Non HIV and TB</option>
           </select>
         </div>
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <label for="dbLoadWindow" class="text-[11px] font-bold uppercase tracking-wide text-white">History</label>
+            <select id="dbLoadWindow" class="rounded-lg border border-white/25 bg-white px-2 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
+              <option value="4">Latest 4 Weeks</option>
+              <option value="8" selected>Latest 8 Weeks</option>
+              <option value="12">Latest 12 Weeks</option>
+              <option value="ALL">All History</option>
+            </select>
+          </div>
           <div class="flex items-center gap-1.5">
             <label for="themeSelector" class="text-[11px] font-bold uppercase tracking-wide text-white">Theme</label>
             <select id="themeSelector" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-500 focus:outline-none">
@@ -1713,24 +1726,121 @@
       };
     }
 
-    async function syncFromSupabase() {
-      if (!sbActive || !sbClient) return;
+    const OFFLINE_QUEUE_KEY = 'msupply_offline_queue_v1';
+
+    function loadOfflineQueue() {
       try {
-        const [recRes, profRes, setRes, fuRes, secRes, sqRes] = await Promise.all([
-          sbClient.from('dispensary_records').select('*').limit(5000),
-          sbClient.from('facility_profiles').select('*').limit(5000),
+        const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { return []; }
+    }
+
+    function saveOfflineQueue(q) {
+      try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
+      updateOfflineBadge();
+    }
+
+    function updateOfflineBadge() {
+      const btn = document.getElementById('offlineQueueBtn');
+      const lbl = document.getElementById('offlineQueueLabel');
+      if (!btn || !lbl) return;
+      const q = loadOfflineQueue();
+      const isOff = !navigator.onLine;
+      if (!isOff && q.length === 0) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden');
+      lbl.textContent = isOff
+        ? `Offline (${q.length} pending)`
+        : `Sync Pending (${q.length})`;
+    }
+
+    function enqueueOfflineOp(table, payload, onConflict) {
+      const q = loadOfflineQueue();
+      q.push({ id: Date.now() + Math.random(), table, payload, onConflict });
+      saveOfflineQueue(q);
+    }
+
+    async function flushOfflineQueue() {
+      if (!sbActive || !sbClient || !navigator.onLine) return;
+      const q = loadOfflineQueue();
+      if (!q.length) return;
+      const remaining = [];
+      let syncedCount = 0;
+      for (const item of q) {
+        try {
+          const { error } = item.onConflict
+            ? await sbClient.from(item.table).upsert(item.payload, { onConflict: item.onConflict })
+            : await sbClient.from(item.table).insert(item.payload);
+          if (error) remaining.push(item);
+          else syncedCount += 1;
+        } catch (err) {
+          remaining.push(item);
+        }
+      }
+      saveOfflineQueue(remaining);
+      if (syncedCount > 0) {
+        showToast(`Synced ${syncedCount} offline record${syncedCount > 1 ? 's' : ''} to Supabase!`);
+      }
+    }
+
+    async function fetchPaginatedTable(table, orderCol = 'id', maxRows = 10000) {
+      const all = [];
+      const pageSize = 1000;
+      let offset = 0;
+      while (offset < maxRows) {
+        const { data, error } = await sbClient
+          .from(table)
+          .select('*')
+          .order(orderCol, { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (error || !data || !data.length) break;
+        all.push(...data);
+        if (data.length < pageSize) break;
+        offset += pageSize;
+      }
+      return all;
+    }
+
+    async function syncFromSupabase() {
+      if (!sbActive || !sbClient || !navigator.onLine) {
+        updateOfflineBadge();
+        return;
+      }
+      try {
+        await flushOfflineQueue();
+
+        const winVal = document.getElementById('dbLoadWindow')?.value || '8';
+        let recData = [];
+        if (winVal === 'ALL') {
+          recData = await fetchPaginatedTable('dispensary_records', 'id', 50000);
+        } else {
+          // Fetch recent weeks efficiently in paginated batches
+          const rawRecs = await fetchPaginatedTable('dispensary_records', 'id', 15000);
+          const seenWeeks = [];
+          for (const r of rawRecs) {
+            if (!seenWeeks.includes(r.week_label)) seenWeeks.push(r.week_label);
+          }
+          const keepWeeks = new Set(seenWeeks.slice(0, Number(winVal)));
+          recData = rawRecs.filter(r => keepWeeks.has(r.week_label));
+        }
+
+        const [profData, setRes, fuRes, secRes, sqRes] = await Promise.all([
+          fetchPaginatedTable('facility_profiles', 'profile_key', 10000),
           sbClient.from('hub_operations_settings').select('*').eq('id', 1).maybeSingle(),
           sbClient.from('hub_followups').select('*').order('id', { ascending: false }).limit(1000),
           sbClient.from('hub_security_alerts').select('*').order('id', { ascending: false }).limit(1000),
           sbClient.from('hub_support_queries').select('*').order('id', { ascending: false }).limit(1000)
         ]);
-        if (!recRes.error && recRes.data && recRes.data.length > 0) {
-          state.records = recRes.data.map(mapDbRowToApp);
+
+        if (recData.length > 0) {
+          state.records = recData.map(mapDbRowToApp);
           state.records.forEach(r => { if (!WEEK_ORDER.includes(r.week_label)) WEEK_ORDER.push(r.week_label); });
         }
-        if (!profRes.error && profRes.data) {
+        if (profData.length > 0) {
           const map = {};
-          for (const p of profRes.data) {
+          for (const p of profData) {
             map[p.profile_key] = {
               facilityType: p.facility_type,
               chiefdom: p.chiefdom,
@@ -1777,7 +1887,24 @@
       }
     }
 
-    const AUDIT_LOGS_KEY = 'msupply_user_audit_logs_v1';
+    async function upsertRecordToSupabase(rec) {
+      if (!sbActive || !sbClient) return;
+      const dbRow = mapAppRowToDb(rec);
+      if (!navigator.onLine) {
+        enqueueOfflineOp('dispensary_records', dbRow, 'week_label,facility_name,device_name');
+        showToast('Offline: saved entry to queue for auto-sync.');
+        return;
+      }
+      try {
+        const { error } = await sbClient.from('dispensary_records').upsert(dbRow, { onConflict: 'week_label,facility_name,device_name' });
+        if (error) throw error;
+      } catch (err) {
+        enqueueOfflineOp('dispensary_records', dbRow, 'week_label,facility_name,device_name');
+        showToast('Network issue: queued entry for auto-sync.');
+      }
+    }
+
+        const AUDIT_LOGS_KEY = 'msupply_user_audit_logs_v1';
 
     function loadLocalAuditLogs() {
       try {
@@ -2040,10 +2167,6 @@
       });
     }
 
-    async function upsertRecordToSupabase(rec) {
-      if (!sbActive || !sbClient) return;
-      await sbClient.from('dispensary_records').upsert(mapAppRowToDb(rec), { onConflict: 'week_label,facility_name,device_name' });
-    }
 
     // Fallback local accounts when Supabase is not configured
     const AUTH_USERS = [
@@ -3785,6 +3908,19 @@
       });
 
       initSupabaseClient();
+      updateOfflineBadge();
+      window.addEventListener('online', () => {
+        updateOfflineBadge();
+        flushOfflineQueue().then(() => syncFromSupabase());
+      });
+      window.addEventListener('offline', updateOfflineBadge);
+      document.getElementById('offlineQueueBtn').addEventListener('click', () => {
+        if (!navigator.onLine) { showToast('Still offline — will sync automatically when connected.'); return; }
+        flushOfflineQueue().then(() => syncFromSupabase());
+      });
+      document.getElementById('dbLoadWindow').addEventListener('change', () => {
+        if (sbActive && sbClient) syncFromSupabase();
+      });
 
       // Initialize Login Gate (with 5-min inactivity check & Supabase session restore)
       let initialUser = getSavedSession();
@@ -4337,7 +4473,7 @@
         saveFacilityProfiles(all);
         if (sbActive && sbClient) {
           const parts = key.split('::');
-          sbClient.from('facility_profiles').upsert({
+          const profPayload = {
             profile_key: key,
             facility_name: parts[0] || key,
             device_name: parts[1] || '',
@@ -4348,7 +4484,14 @@
             network_provider: all[key].networkProvider,
             focal_person: all[key].focalPerson,
             phone_contact: all[key].phoneContact
-          }, { onConflict: 'profile_key' });
+          };
+          if (!navigator.onLine) {
+            enqueueOfflineOp('facility_profiles', profPayload, 'profile_key');
+          } else {
+            sbClient.from('facility_profiles').upsert(profPayload, { onConflict: 'profile_key' }).then(({ error }) => {
+              if (error) enqueueOfflineOp('facility_profiles', profPayload, 'profile_key');
+            }).catch(() => enqueueOfflineOp('facility_profiles', profPayload, 'profile_key'));
+          }
         }
         const m = document.getElementById('deviceProfileModal');
         m.classList.add('hidden');
