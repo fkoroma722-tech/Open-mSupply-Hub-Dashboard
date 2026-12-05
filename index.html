@@ -454,6 +454,26 @@
         </div>
       </div>
 
+      <!-- Inventory & Supply Chain Counts Summary -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-500">Stocktake Count</span>
+          <span id="ovStocktakeCount" class="text-sm font-extrabold text-slate-900 tabular-nums">0</span>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-500">Inventory Adjustment Counts</span>
+          <span id="ovInvAdjCount" class="text-sm font-extrabold text-slate-900 tabular-nums">0</span>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-500">Internal Order Count</span>
+          <span id="ovIntOrderCount" class="text-sm font-extrabold text-slate-900 tabular-nums">0</span>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-500">Supplier Invoice Count</span>
+          <span id="ovSupInvCount" class="text-sm font-extrabold text-slate-900 tabular-nums">0</span>
+        </div>
+      </div>
+
       <!-- 2. PRIORITY STOCKOUT ALERTS BANNER (AT THE TOP) -->
       <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
@@ -606,6 +626,7 @@
                 <button type="button" id="facViewPerfBtn" class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition">Performance &amp; Stock-Take</button>
                 <button type="button" id="facViewProfileBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Facility Profiles</button>
                 <button type="button" id="facViewDistrictBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">District Scorecard</button>
+                <button type="button" id="facViewFacScoreBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Facility Scorecard</button>
                 <button type="button" id="facViewMdmBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">MDM Monitor</button>
               </div>
             </div>
@@ -642,6 +663,7 @@
                 <th class="px-3 py-3 text-center">Perf. Score</th>
                 <th class="px-3 py-3 text-right">Avg Usage</th>
                 <th class="px-3 py-3 text-right">Avg Sync</th>
+                <th class="px-3 py-3 text-right">Inv. Adj.</th>
                 <th class="px-3 py-3 text-right">Int. Orders / Sup. Inv</th>
                 <th class="px-3 py-3 text-right">Total Rx</th>
                 <th class="px-4 py-3 text-right">Action</th>
@@ -721,6 +743,7 @@
               <option value="district">District</option>
               <option value="region">Region</option>
               <option value="type">Facility Type (Hospital, CHC, CHP, MCHP, Clinic)</option>
+              <option value="facility">Facility Scorecard (Individual Facilities)</option>
             </select>
           </div>
           <span id="scorecardCountLabel" class="text-xs font-semibold text-slate-500">0 groups</span>
@@ -730,10 +753,11 @@
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
               <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th class="px-4 py-3">District / Group</th>
+                  <th id="scorecardEntityCol" class="px-4 py-3">District / Group</th>
                   <th class="px-3 py-3 text-center">Facilities / Devices</th>
-                  <th class="px-3 py-3 text-center">Avg Perf. Score</th>
+                  <th class="px-3 py-3 text-center">Perf. Score / Grade</th>
                   <th class="px-3 py-3 text-right">Stock-Take %</th>
+                  <th class="px-3 py-3 text-right">Inv. Adj.</th>
                   <th class="px-3 py-3 text-right">Fulfillment %</th>
                   <th class="px-3 py-3 text-right">Avg Sync</th>
                   <th class="px-4 py-3 text-right">Total Rx</th>
@@ -1215,6 +1239,10 @@
             <div>
               <label for="entryStocktake" class="block text-[11px] font-semibold text-slate-700 mb-1">Stock-Take Ops</label>
               <input id="entryStocktake" type="number" min="0" value="0" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label for="entryInvAdj" class="block text-[11px] font-semibold text-slate-700 mb-1">Inventory Adj.</label>
+              <input id="entryInvAdj" type="number" min="0" value="0" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900" />
             </div>
             <div>
               <label for="entryIntOrder" class="block text-[11px] font-semibold text-slate-700 mb-1">Internal Orders</label>
@@ -2647,6 +2675,7 @@
         const avgSync = f.rows.reduce((s, x) => s + x.total_days_sync, 0) / n;
         const totalRx = f.rows.reduce((s, x) => s + x.rx_count, 0);
         const totalStocktake = f.rows.reduce((s, x) => s + x.stocktake, 0);
+        const totalInvAdj = f.rows.reduce((s, x) => s + x.inv_adj, 0);
         const totalIntOrder = f.rows.reduce((s, x) => s + x.int_order, 0);
         const totalSupInv = f.rows.reduce((s, x) => s + x.sup_inv, 0);
 
@@ -2680,6 +2709,7 @@
           avgSync,
           totalRx,
           totalStocktake,
+          totalInvAdj,
           totalIntOrder,
           totalSupInv,
           perfScore,
@@ -2853,11 +2883,22 @@
 
       // KPI 3: Stock-Take
       const stTracked = facilities.filter(f => f.totalStocktake > 0).length;
+      const totalInvAdjOv = filtered.reduce((s, r) => s + r.inv_adj, 0);
       const stTotal = facilities.length || 1;
       const stPct = Math.round((stTracked / stTotal) * 100);
       document.getElementById('kpiStocktakeFacilities').textContent = `${stTracked}/${facilities.length}`;
       document.getElementById('kpiStocktakePct').textContent = `${stPct}%`;
-      document.getElementById('kpiStocktakeSub').textContent = `${facilities.length - stTracked} overdue (no stock-take recorded)`;
+      
+      const ovStEl = document.getElementById('ovStocktakeCount');
+      const ovIaEl = document.getElementById('ovInvAdjCount');
+      const ovIoEl = document.getElementById('ovIntOrderCount');
+      const ovSiEl = document.getElementById('ovSupInvCount');
+      if (ovStEl) ovStEl.textContent = filtered.reduce((s, r) => s + r.stocktake, 0).toLocaleString();
+      if (ovIaEl) ovIaEl.textContent = totalInvAdjOv.toLocaleString();
+      if (ovIoEl) ovIoEl.textContent = totalIntAll.toLocaleString();
+      if (ovSiEl) ovSiEl.textContent = totalSup.toLocaleString();
+
+      document.getElementById('kpiStocktakeSub').textContent = `${facilities.length - stTracked} overdue · ${totalInvAdjOv.toLocaleString()} Inv. Adj.`;
 
       // KPI 4: Rx & Sync
       const totalRx = filtered.reduce((s, r) => s + r.rx_count, 0);
@@ -3156,30 +3197,37 @@
 
     function renderDistrictScorecard(filteredRecords) {
       const groupBy = document.getElementById('scorecardGroupBy')?.value || 'district';
+      const colEl = document.getElementById('scorecardEntityCol');
+      if (colEl) colEl.textContent = groupBy === 'facility' ? 'Facility & Location' : 'District / Group';
+      const q = (state.facilitySearch || '').trim().toLowerCase();
       const groups = new Map();
       for (const r of filteredRecords) {
-        const key = groupBy === 'region'
-          ? (r.Region || 'Unknown')
-          : groupBy === 'type'
-            ? (r.Facility_Type || 'Hospital')
-            : (r.District || 'Unknown');
-        if (!groups.has(key)) groups.set(key, { name: key, rows: [], facilities: new Set(), devices: new Set() });
+        const key = groupBy === 'facility'
+          ? (r.Facility_Name || 'Unknown')
+          : groupBy === 'region'
+            ? (r.Region || 'Unknown')
+            : groupBy === 'type'
+              ? (r.Facility_Type || 'Hospital')
+              : (r.District || 'Unknown');
+        if (!groups.has(key)) groups.set(key, { name: key, district: r.District || '', type: r.Facility_Type || 'Hospital', rows: [], facilities: new Set(), devices: new Set() });
         const g = groups.get(key);
         g.rows.push(r);
         g.facilities.add(r.Facility_Name);
         g.devices.add(`${r.Facility_Name}::${r.device_name}`);
       }
 
-      const list = [...groups.values()].map(g => {
+      let list = [...groups.values()].map(g => {
         const n = g.rows.length || 1;
         const avgUsage = g.rows.reduce((s, x) => s + x.total_device_daily_usage, 0) / n;
         const avgSync = g.rows.reduce((s, x) => s + x.total_days_sync, 0) / n;
         const invRate = g.rows.filter(x => (x.stocktake + x.inv_adj + x.int_order + x.sup_inv) > 0).length / n;
         const rxRate = g.rows.filter(x => x.rx_count > 0).length / n;
         const avgScore = Math.round((avgUsage / 7) * 35 + (avgSync / 7) * 35 + invRate * 15 + rxRate * 15);
+        const grade = avgScore >= 80 ? 'A' : avgScore >= 60 ? 'B' : avgScore >= 40 ? 'C' : 'D';
 
         const facWithSt = new Set(g.rows.filter(x => x.stocktake > 0).map(x => x.Facility_Name)).size;
         const stPct = g.facilities.size ? Math.round((facWithSt / g.facilities.size) * 100) : 0;
+        const totInvAdj = g.rows.reduce((s, x) => s + x.inv_adj, 0);
 
         const ordered = g.rows.filter(x => x.int_order > 0);
         const sumInt = ordered.reduce((s, x) => s + x.int_order, 0);
@@ -3190,38 +3238,55 @@
         const totRx = g.rows.reduce((s, x) => s + x.rx_count, 0);
         return {
           name: g.name,
+          district: g.district,
+          type: g.type,
           facCount: g.facilities.size,
           devCount: g.devices.size,
           avgScore,
+          grade,
           stPct,
+          totInvAdj,
           fulPct,
           avgSync,
           totRx
         };
-      }).sort((a, b) => b.avgScore - a.avgScore || b.totRx - a.totRx);
+      });
+      if (q) {
+        list = list.filter(g => g.name.toLowerCase().includes(q) || g.district.toLowerCase().includes(q));
+      }
+      list.sort((a, b) => b.avgScore - a.avgScore || b.totRx - a.totRx);
 
-      document.getElementById('scorecardCountLabel').textContent = `${list.length} group${list.length === 1 ? '' : 's'}`;
+      const unitLabel = groupBy === 'facility' ? 'facilit' : 'group';
+      document.getElementById('scorecardCountLabel').textContent = groupBy === 'facility'
+        ? `${list.length} ${list.length === 1 ? 'facility' : 'facilities'}`
+        : `${list.length} group${list.length === 1 ? '' : 's'}`;
       const tbody = document.getElementById('districtScorecardBody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-xs text-slate-500">No records match the current filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-xs text-slate-500">No records match the current filters.</td></tr>';
         return;
       }
-      tbody.innerHTML = list.map(g => {
+      tbody.innerHTML = list.map((g, i) => {
         const badge = g.avgScore >= 70 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : g.avgScore >= 40 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+        const nameCell = groupBy === 'facility'
+          ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.name)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${g.name}</span><span class="block text-[10px] text-slate-400">${g.district} · ${g.type}</span></button>`
+          : `<span class="font-bold text-slate-900">${g.name}</span>`;
         return `
           <tr class="hover:bg-slate-50 transition">
-            <td class="px-4 py-3 font-bold text-slate-900">${g.name}</td>
+            <td class="px-4 py-3">${nameCell}</td>
             <td class="px-3 py-3 text-center text-slate-600">${g.facCount} / ${g.devCount}</td>
-            <td class="px-3 py-3 text-center"><span class="inline-block rounded-lg border px-2 py-0.5 font-bold ${badge}">${g.avgScore}/100</span></td>
+            <td class="px-3 py-3 text-center"><span class="inline-block rounded-lg border px-2 py-0.5 font-bold ${badge}">${g.avgScore}/100 (${g.grade})</span></td>
             <td class="px-3 py-3 text-right tabular-nums">${g.stPct}%</td>
+            <td class="px-3 py-3 text-right tabular-nums font-medium text-slate-700">${g.totInvAdj.toLocaleString()}</td>
             <td class="px-3 py-3 text-right tabular-nums">${g.fulPct}%</td>
             <td class="px-3 py-3 text-right tabular-nums">${g.avgSync.toFixed(1)} / 7d</td>
-            <td class="px-4 py-3 text-right font-bold text-slate-900 tabular-nums">${g.totRx.toLocaleString()}</td>
+            <td class="px-4 py-3 text-right font-bold tabular-nums text-slate-900">${g.totRx.toLocaleString()}</td>
           </tr>
         `;
       }).join('');
+      tbody.querySelectorAll('[data-inspect]').forEach(btn => {
+        btn.addEventListener('click', () => openFacilityModal(decodeURIComponent(btn.dataset.inspect)));
+      });
     }
-
     function renderMdmMonitor(filteredRecords) {
       const byDev = new Map();
       for (const r of filteredRecords) {
@@ -3343,7 +3408,7 @@
 
       if (!list.length) {
         mobileEl.innerHTML = '<div class="col-span-full rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">No facilities match your search or filter.</div>';
-        desktopEl.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-xs text-slate-500">No facilities match your search or filter.</td></tr>';
+        desktopEl.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-xs text-slate-500">No facilities match your search or filter.</td></tr>';
         return;
       }
 
@@ -3369,7 +3434,7 @@
           <div class="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center text-[11px]">
             <div><span class="block text-slate-400">Usage</span><span class="font-bold text-slate-800">${f.avgUsage.toFixed(1)}/7d</span></div>
             <div><span class="block text-slate-400">Sync</span><span class="font-bold text-slate-800">${f.avgSync.toFixed(1)}/7d</span></div>
-            <div><span class="block text-slate-400">Ord / Inv</span><span class="font-bold text-slate-800">${f.totalIntOrder} / ${f.totalSupInv}</span></div>
+            <div><span class="block text-slate-400">Ord / Inv / Adj</span><span class="font-bold text-slate-800">${f.totalIntOrder} / ${f.totalSupInv} / ${f.totalInvAdj}</span></div>
           </div>
         </div>
       `).join('');
@@ -3391,6 +3456,7 @@
             </td>
             <td class="px-3 py-3 text-right tabular-nums">${f.avgUsage.toFixed(1)} / 7d</td>
             <td class="px-3 py-3 text-right tabular-nums">${f.avgSync.toFixed(1)} / 7d</td>
+            <td class="px-3 py-3 text-right tabular-nums font-medium text-slate-700">${f.totalInvAdj}</td>
             <td class="px-3 py-3 text-right tabular-nums">${f.totalIntOrder} / ${f.totalSupInv}</td>
             <td class="px-3 py-3 text-right font-bold text-slate-900 tabular-nums">${f.totalRx.toLocaleString()}</td>
             <td class="px-4 py-3 text-right">
@@ -3757,6 +3823,7 @@
                     <th class="px-2 py-2 text-center">Usage</th>
                     <th class="px-2 py-2 text-center">Sync</th>
                     <th class="px-2 py-2 text-center">Stock-Take</th>
+                    <th class="px-2 py-2 text-center">Inv. Adj</th>
                     <th class="px-2 py-2 text-center">Int. Ord</th>
                     <th class="px-2 py-2 text-center">Sup. Inv</th>
                     <th class="px-3 py-2 text-right">Rx</th>
@@ -3769,6 +3836,7 @@
                       <td class="px-2 py-2 text-center">${r.total_device_daily_usage}/7</td>
                       <td class="px-2 py-2 text-center">${r.total_days_sync}/7</td>
                       <td class="px-2 py-2 text-center ${r.stocktake > 0 ? 'font-bold text-emerald-700' : 'text-slate-400'}">${r.stocktake}</td>
+                      <td class="px-2 py-2 text-center ${r.inv_adj > 0 ? 'font-semibold text-slate-800' : 'text-slate-400'}">${r.inv_adj}</td>
                       <td class="px-2 py-2 text-center">${r.int_order}</td>
                       <td class="px-2 py-2 text-center">${r.sup_inv}</td>
                       <td class="px-3 py-2 text-right font-bold text-slate-900">${r.rx_count}</td>
@@ -4805,6 +4873,7 @@
         document.getElementById('facViewPerfBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        const ffs = document.getElementById('facViewFacScoreBtn'); if (ffs) ffs.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         renderFacilities();
       });
       ['profFilterSearch', 'profFilterDistrict', 'profFilterType', 'profFilterHardware', 'profPageSize'].forEach(id => {
@@ -4884,6 +4953,18 @@
         document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        const ffs = document.getElementById('facViewFacScoreBtn'); if (ffs) ffs.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        renderFacilities();
+      });
+      document.getElementById('facViewFacScoreBtn').addEventListener('click', () => {
+        currentFacSubView = 'district';
+        const sel = document.getElementById('scorecardGroupBy');
+        if (sel) sel.value = 'facility';
+        ['facViewPerfBtn','facViewProfileBtn','facViewDistrictBtn','facViewMdmBtn'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        });
+        document.getElementById('facViewFacScoreBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         renderFacilities();
       });
       document.getElementById('facViewDistrictBtn').addEventListener('click', () => {
@@ -4901,6 +4982,7 @@
         document.getElementById('facViewProfileBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        const ffs = document.getElementById('facViewFacScoreBtn'); if (ffs) ffs.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         renderFacilities();
       });
 
@@ -5099,11 +5181,13 @@
         if (!devName) errors.push('Please enter a Dispensary / Device name.');
 
         const stocktake = Number(document.getElementById('entryStocktake').value);
+        const invAdj = Number(document.getElementById('entryInvAdj').value);
         const intOrder = Number(document.getElementById('entryIntOrder').value);
         const supInv = Number(document.getElementById('entrySupInv').value);
         const rxCount = Number(document.getElementById('entryRxCount').value);
 
         if (isNaN(stocktake) || stocktake < 0) errors.push('Stock-Take Ops must be 0 or greater.');
+        if (isNaN(invAdj) || invAdj < 0) errors.push('Inventory Adj. must be 0 or greater.');
         if (isNaN(intOrder) || intOrder < 0) errors.push('Internal Orders must be 0 or greater.');
         if (isNaN(supInv) || supInv < 0) errors.push('Supplier Invoices must be 0 or greater.');
         if (isNaN(rxCount) || rxCount < 0) errors.push('Rx Filled must be 0 or greater.');
@@ -5295,7 +5379,7 @@
           total_device_daily_usage: checkedDays.size,
           total_days_sync: Math.min(7, Math.max(0, Number(document.getElementById('entrySyncDays').value) || 0)),
           stocktake: Math.max(0, Number(document.getElementById('entryStocktake').value) || 0),
-          inv_adj: 0,
+          inv_adj: Math.max(0, Number(document.getElementById('entryInvAdj').value) || 0),
           int_order: Math.max(0, Number(document.getElementById('entryIntOrder').value) || 0),
           sup_inv: Math.max(0, Number(document.getElementById('entrySupInv').value) || 0),
           rx_count: Math.max(0, Number(document.getElementById('entryRxCount').value) || 0),
@@ -5321,6 +5405,31 @@
         showToast(`Saved weekly entry for ${devName} (${weekLabel})`);
       });
 
+      async function upsertDispensaryBatches(appRows) {
+        const dedup = new Map();
+        for (const r of appRows) {
+          const db = mapAppRowToDb(r);
+          dedup.set(`${db.week_label}||${db.facility_name}||${db.device_name}`, db);
+        }
+        const uniqueRows = [...dedup.values()];
+        const CHUNK = 200;
+        let fallbackNoMdm = false;
+        for (let i = 0; i < uniqueRows.length; i += CHUNK) {
+          let batch = uniqueRows.slice(i, i + CHUNK);
+          if (fallbackNoMdm) {
+            batch = batch.map(({ mdm_last_used, mdm_usage_days, ...rest }) => rest);
+          }
+          let { error } = await sbClient.from('dispensary_records').upsert(batch, { onConflict: 'week_label,facility_name,device_name' });
+          if (error && /mdm_last_used|mdm_usage_days|schema cache/i.test(error.message || '')) {
+            fallbackNoMdm = true;
+            batch = uniqueRows.slice(i, i + CHUNK).map(({ mdm_last_used, mdm_usage_days, ...rest }) => rest);
+            ({ error } = await sbClient.from('dispensary_records').upsert(batch, { onConflict: 'week_label,facility_name,device_name' }));
+          }
+          if (error) return { error, synced: i, fallbackNoMdm };
+        }
+        return { error: null, synced: uniqueRows.length, fallbackNoMdm };
+      }
+
       document.getElementById('csvFileInput').addEventListener('change', e => {
         const user = getSavedSession();
         if (!user || user.role !== 'Supervisor') {
@@ -5331,21 +5440,34 @@
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = ev => {
-          const parsed = parseCsv(ev.target.result);
-          if (!parsed.length) { showToast('Could not parse CSV rows.'); return; }
-          state.records = parsed;
-          if (sbActive && sbClient) {
-            const dbRows = parsed.map(mapAppRowToDb);
-            sbClient.from('dispensary_records').upsert(dbRows, { onConflict: 'week_label,facility_name,device_name' }).then(({ error }) => {
-              if (error) showToast('Supabase CSV sync warning: ' + error.message);
-              else showToast(`Synced ${dbRows.length} CSV records to Supabase!`);
-            });
+        reader.onload = async ev => {
+          try {
+            const parsed = parseCsv(ev.target.result);
+            if (!parsed.length) { showToast('Could not parse CSV rows. Check that the file is a valid CSV.'); return; }
+            const keyOf = r => `${r.week_label}||${r.Facility_Name}||${r.device_name}`;
+            const existingIdx = new Map(state.records.map((r, i) => [keyOf(r), i]));
+            for (const r of parsed) {
+              if (!WEEK_ORDER.includes(r.week_label)) WEEK_ORDER.push(r.week_label);
+              const k = keyOf(r);
+              if (existingIdx.has(k)) state.records[existingIdx.get(k)] = r;
+              else { existingIdx.set(k, state.records.length); state.records.push(r); }
+            }
+            populateFilterDropdowns();
+            renderActiveTab();
+            logUserActivity('Uploaded CSV', `Imported ${parsed.length} records from ${file.name}`);
+            showToast(`Loaded ${parsed.length} records from ${file.name}`);
+
+            if (sbActive && sbClient) {
+              const res = await upsertDispensaryBatches(parsed);
+              if (res.error) showToast('Supabase CSV sync warning: ' + res.error.message);
+              else if (res.fallbackNoMdm) showToast(`Synced ${res.synced} records to Supabase (run supabase_setup.sql to enable MDM columns).`);
+              else showToast(`Synced ${res.synced} CSV records to Supabase!`);
+            }
+          } catch (err) {
+            showToast('CSV import error: ' + (err.message || err));
+          } finally {
+            e.target.value = '';
           }
-          populateFilterDropdowns();
-          renderActiveTab();
-          logUserActivity('Uploaded CSV', `Imported ${parsed.length} records from ${file.name}`);
-          showToast(`Loaded ${parsed.length} records from ${file.name}`);
         };
         reader.readAsText(file);
       });
@@ -5791,10 +5913,10 @@
         }
 
         if (sbActive && sbClient) {
-          const dbRows = importedRows.map(mapAppRowToDb);
-          const { error } = await sbClient.from('dispensary_records').upsert(dbRows, { onConflict: 'week_label,facility_name,device_name' });
-          if (error) showToast('Imported locally; Supabase sync warning: ' + error.message);
-          else showToast(`Merged & synced ${importedRows.length} Excel records to Supabase!`);
+          const res = await upsertDispensaryBatches(importedRows);
+          if (res.error) showToast('Imported locally; Supabase sync warning: ' + res.error.message);
+          else if (res.fallbackNoMdm) showToast(`Synced ${res.synced} Excel records (run supabase_setup.sql to enable MDM columns).`);
+          else showToast(`Merged & synced ${res.synced} Excel records to Supabase!`);
         } else {
           showToast(`Merged ${importedRows.length} Excel records into dashboard!`);
         }
