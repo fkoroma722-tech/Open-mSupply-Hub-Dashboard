@@ -645,6 +645,7 @@
                 <button type="button" id="facViewProfileBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Facility Profiles</button>
                 <button type="button" id="facViewDistrictBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">District Scorecard</button>
                 <button type="button" id="facViewFacScoreBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Facility Scorecard</button>
+                <button type="button" id="facViewDispensaryBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Dispensary Activity</button>
                 <button type="button" id="facViewMdmBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">MDM Monitor</button>
               </div>
             </div>
@@ -762,6 +763,7 @@
               <option value="region">Region</option>
               <option value="type">Facility Type (Hospital, CHC, CHP, MCHP, Clinic)</option>
               <option value="facility">Facility Scorecard (Individual Facilities)</option>
+              <option value="dispensary">Dispensary / Site Activity (Across Hospitals)</option>
             </select>
           </div>
           <span id="scorecardCountLabel" class="text-xs font-semibold text-slate-500">0 groups</span>
@@ -850,7 +852,10 @@
       <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Stockout &amp; Supply Risk Alerts</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">Stockout &amp; Supply Risk Alerts</h2>
+              <button type="button" id="syncZeroRxPill" class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 transition">0 Syncing &ge; 5d (0 Rx)</button>
+            </div>
             
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -858,6 +863,7 @@
               <option value="ALL">All Severities</option>
               <option value="CRITICAL">Critical (Unfulfilled Order)</option>
               <option value="HIGH">High (Zero Supply Active)</option>
+              <option value="NO_RX_SYNC">Syncing &ge; 5d, 0 Rx</option>
               <option value="WATCH">Watch (Offline / Zero Sync)</option>
             </select>
             <button type="button" id="copyAllAlertsBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 active:scale-95 transition">
@@ -1345,6 +1351,13 @@
               </div>
               <input id="threshMinUsage" type="range" min="1" max="7" value="3" class="mt-2 w-full accent-teal-600" />
               <p class="mt-1 text-[11px] text-slate-500">Flags active dispensaries operating &ge; N days/week with 0 supplier invoices &amp; 0 stock-takes.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 mt-2.5">
+              <div class="flex items-center justify-between">
+                <label for="threshMinSyncZeroRx" class="text-xs font-semibold text-slate-800">Syncing Without Rx Min Sync (days/wk)</label>
+                <span id="threshMinSyncZeroRxVal" class="rounded-md bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white">5</span>
+              </div>
+              <input id="threshMinSyncZeroRx" type="range" min="1" max="7" value="5" class="mt-2 w-full accent-indigo-600" />
             </div>
 
             <label class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 cursor-pointer">
@@ -2502,7 +2515,7 @@
       stocktakeFilter: 'ALL',
       facilitySort: 'score',
       alertSeverityFilter: 'ALL',
-      thresholds: { minUsageForZeroSupply: 3, includeWatch: true },
+      thresholds: { minUsageForZeroSupply: 3, minSyncForZeroRx: 5, includeWatch: true },
       charts: { overviewRx: null, mainTs: null, airtimeImpact: null }
     };
 
@@ -2665,8 +2678,16 @@
             record: r
           });
         }
+        const minSyncNoRx = state.thresholds.minSyncForZeroRx ?? 5;
+        if (r.total_days_sync >= minSyncNoRx && r.rx_count === 0) {
+          alerts.push({
+            severity: 'NO_RX_SYNC',
+            reason: `Syncing Without Rx: ${r.total_days_sync}/7 days synced but 0 prescriptions filled`,
+            record: r
+          });
+        }
       }
-      const rank = { CRITICAL: 0, HIGH: 1, WATCH: 2 };
+      const rank = { CRITICAL: 0, HIGH: 1, NO_RX_SYNC: 2, WATCH: 3 };
       alerts.sort((a, b) => rank[a.severity] - rank[b.severity] || b.record.rx_count - a.record.rx_count);
       return alerts;
     }
@@ -2872,6 +2893,7 @@
     function badgeForSeverity(sev) {
       if (sev === 'CRITICAL') return '<span class="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">CRITICAL</span>';
       if (sev === 'HIGH') return '<span class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">HIGH</span>';
+      if (sev === 'NO_RX_SYNC') return '<span class="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">SYNCING · 0 RX</span>';
       return '<span class="rounded-full bg-slate-500 px-2 py-0.5 text-[10px] font-bold text-white">WATCH</span>';
     }
 
@@ -3222,18 +3244,28 @@
     function renderDistrictScorecard(filteredRecords) {
       const groupBy = document.getElementById('scorecardGroupBy')?.value || 'district';
       const colEl = document.getElementById('scorecardEntityCol');
-      if (colEl) colEl.textContent = groupBy === 'facility' ? 'Facility & Location' : 'District / Group';
+      if (colEl) colEl.textContent = groupBy === 'dispensary' ? 'Dispensary Site & Parent Hospital' : (groupBy === 'facility' ? 'Facility & Location' : 'District / Group');
       const q = (state.facilitySearch || '').trim().toLowerCase();
       const groups = new Map();
       for (const r of filteredRecords) {
-        const key = groupBy === 'facility'
-          ? (r.Facility_Name || 'Unknown')
-          : groupBy === 'region'
-            ? (r.Region || 'Unknown')
-            : groupBy === 'type'
-              ? (r.Facility_Type || 'Hospital')
-              : (r.District || 'Unknown');
-        if (!groups.has(key)) groups.set(key, { name: key, district: r.District || '', type: r.Facility_Type || 'Hospital', rows: [], facilities: new Set(), devices: new Set() });
+        const key = groupBy === 'dispensary'
+          ? `${r.Facility_Name || 'Unknown'}||${r.device_name || 'Dispensary'}`
+          : groupBy === 'facility'
+            ? (r.Facility_Name || 'Unknown')
+            : groupBy === 'region'
+              ? (r.Region || 'Unknown')
+              : groupBy === 'type'
+                ? (r.Facility_Type || 'Hospital')
+                : (r.District || 'Unknown');
+        if (!groups.has(key)) groups.set(key, {
+          name: groupBy === 'dispensary' ? (r.device_name || 'Dispensary') : key,
+          parentFacility: r.Facility_Name || 'Unknown',
+          district: r.District || '',
+          type: r.Facility_Type || 'Hospital',
+          hivSite: r.hiv_site || 'No',
+          tbSite: r.tb_site || 'No',
+          rows: [], facilities: new Set(), devices: new Set()
+        });
         const g = groups.get(key);
         g.rows.push(r);
         g.facilities.add(r.Facility_Name);
@@ -3262,8 +3294,12 @@
         const totRx = g.rows.reduce((s, x) => s + x.rx_count, 0);
         return {
           name: g.name,
+          parentFacility: g.parentFacility,
           district: g.district,
           type: g.type,
+          hivSite: g.hivSite,
+          tbSite: g.tbSite,
+          avgUsage,
           facCount: g.facilities.size,
           devCount: g.devices.size,
           avgScore,
@@ -3276,14 +3312,16 @@
         };
       });
       if (q) {
-        list = list.filter(g => g.name.toLowerCase().includes(q) || g.district.toLowerCase().includes(q));
+        list = list.filter(g => g.name.toLowerCase().includes(q) || g.district.toLowerCase().includes(q) || (g.parentFacility || '').toLowerCase().includes(q));
       }
       list.sort((a, b) => b.avgScore - a.avgScore || b.totRx - a.totRx);
 
       const unitLabel = groupBy === 'facility' ? 'facilit' : 'group';
-      document.getElementById('scorecardCountLabel').textContent = groupBy === 'facility'
-        ? `${list.length} ${list.length === 1 ? 'facility' : 'facilities'}`
-        : `${list.length} group${list.length === 1 ? '' : 's'}`;
+      document.getElementById('scorecardCountLabel').textContent = groupBy === 'dispensary'
+        ? `${list.length} dispensar${list.length === 1 ? 'y' : 'ies'}`
+        : groupBy === 'facility'
+          ? `${list.length} ${list.length === 1 ? 'facility' : 'facilities'}`
+          : `${list.length} group${list.length === 1 ? '' : 's'}`;
       const tbody = document.getElementById('districtScorecardBody');
       if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-xs text-slate-500">No records match the current filters.</td></tr>';
@@ -3291,9 +3329,12 @@
       }
       tbody.innerHTML = list.map((g, i) => {
         const badge = g.avgScore >= 70 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : g.avgScore >= 40 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
-        const nameCell = groupBy === 'facility'
-          ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.name)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${g.name}</span><span class="block text-[10px] text-slate-400">${g.district} · ${g.type}</span></button>`
-          : `<span class="font-bold text-slate-900">${g.name}</span>`;
+        const siteBadges = [g.hivSite === 'Yes' ? 'HIV' : null, g.tbSite === 'Yes' ? 'TB' : null].filter(Boolean).join('/');
+        const nameCell = groupBy === 'dispensary'
+          ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.parentFacility)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${g.name}</span><span class="block text-[10px] text-slate-400">${g.parentFacility} · ${g.district}${siteBadges ? ' · ' + siteBadges : ''}</span></button>`
+          : groupBy === 'facility'
+            ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.name)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${g.name}</span><span class="block text-[10px] text-slate-400">${g.district} · ${g.type}</span></button>`
+            : `<span class="font-bold text-slate-900">${g.name}</span>`;
         return `
           <tr class="hover:bg-slate-50 transition">
             <td class="px-4 py-3">${nameCell}</td>
@@ -3575,6 +3616,9 @@
       const filtered = getFilteredRecords();
       renderSilentEscalation(filtered);
       let alerts = computeAlerts(filtered);
+      const noRxCount = alerts.filter(a => a.severity === 'NO_RX_SYNC').length;
+      const pillEl = document.getElementById('syncZeroRxPill');
+      if (pillEl) pillEl.textContent = `${noRxCount} Syncing >= ${state.thresholds.minSyncForZeroRx ?? 5}d (0 Rx)`;
       if (state.alertSeverityFilter !== 'ALL') {
         alerts = alerts.filter(a => a.severity === state.alertSeverityFilter);
       }
@@ -4966,6 +5010,7 @@
         document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         const ffs = document.getElementById('facViewFacScoreBtn'); if (ffs) ffs.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        const fdb = document.getElementById('facViewDispensaryBtn'); if (fdb) fdb.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         renderFacilities();
       });
       ['profFilterSearch', 'profFilterDistrict', 'profFilterType', 'profFilterHardware', 'profPageSize'].forEach(id => {
@@ -5046,13 +5091,25 @@
         document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         const ffs = document.getElementById('facViewFacScoreBtn'); if (ffs) ffs.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        const fdb = document.getElementById('facViewDispensaryBtn'); if (fdb) fdb.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        renderFacilities();
+      });
+      document.getElementById('facViewDispensaryBtn').addEventListener('click', () => {
+        currentFacSubView = 'district';
+        const sel = document.getElementById('scorecardGroupBy');
+        if (sel) sel.value = 'dispensary';
+        ['facViewPerfBtn','facViewProfileBtn','facViewDistrictBtn','facViewFacScoreBtn','facViewMdmBtn'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        });
+        document.getElementById('facViewDispensaryBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         renderFacilities();
       });
       document.getElementById('facViewFacScoreBtn').addEventListener('click', () => {
         currentFacSubView = 'district';
         const sel = document.getElementById('scorecardGroupBy');
         if (sel) sel.value = 'facility';
-        ['facViewPerfBtn','facViewProfileBtn','facViewDistrictBtn','facViewMdmBtn'].forEach(id => {
+        ['facViewPerfBtn','facViewProfileBtn','facViewDistrictBtn','facViewDispensaryBtn','facViewMdmBtn'].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         });
@@ -5075,6 +5132,7 @@
         document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         const ffs = document.getElementById('facViewFacScoreBtn'); if (ffs) ffs.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        const fdb = document.getElementById('facViewDispensaryBtn'); if (fdb) fdb.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         renderFacilities();
       });
 
@@ -5090,6 +5148,20 @@
         document.getElementById('threshMinUsageVal').textContent = e.target.value;
         renderActiveTab();
       });
+      document.getElementById('threshMinSyncZeroRx').addEventListener('input', e => {
+        state.thresholds.minSyncForZeroRx = Number(e.target.value);
+        document.getElementById('threshMinSyncZeroRxVal').textContent = e.target.value;
+        renderActiveTab();
+      });
+      const pillBtn = document.getElementById('syncZeroRxPill');
+      if (pillBtn) {
+        pillBtn.addEventListener('click', () => {
+          state.alertSeverityFilter = 'NO_RX_SYNC';
+          const sel = document.getElementById('alertSeverityFilter');
+          if (sel) sel.value = 'NO_RX_SYNC';
+          renderAlerts();
+        });
+      }
       document.getElementById('threshIncludeWatch').addEventListener('change', e => {
         state.thresholds.includeWatch = e.target.checked;
         renderActiveTab();
