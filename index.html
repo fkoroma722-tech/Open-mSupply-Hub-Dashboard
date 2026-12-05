@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap" />
   <style>
     :root, html[data-theme="light"] {
@@ -212,10 +213,6 @@
             <span class="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse"></span>
             <span id="offlineQueueLabel">Offline (0 pending)</span>
           </button>
-          <span id="datasetBadge" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 border border-teal-200">
-            <span class="h-1.5 w-1.5 rounded-full bg-teal-500"></span>
-            <span id="recordCountLabel">184 records</span>
-          </span>
           <div id="userSessionPill" class="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 pl-2.5 pr-1 py-0.5">
             <span id="currentUserLabel" class="text-[11px] font-semibold text-slate-700">Supervisor</span>
             <button type="button" id="logoutBtn" title="Sign out" class="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
@@ -228,11 +225,35 @@
 
       <!-- Global Filter Bar -->
       <div class="flex flex-wrap items-center gap-2.5 border-t border-white/15 py-2.5">
-        <div class="flex items-center gap-1.5">
-          <label for="filterWeek" class="text-[11px] font-bold uppercase tracking-wide text-white">Week</label>
-          <select id="filterWeek" class="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
-            <option value="ALL">All 4 Weeks</option>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <label for="filterPeriodType" class="text-[11px] font-bold uppercase tracking-wide text-white">Period</label>
+          <select id="filterPeriodType" class="rounded-lg border border-white/25 bg-white px-2 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
+            <option value="relative">Relative Periods</option>
+            <option value="fixed">Fixed Periods</option>
+            <option value="day">Specific Day</option>
           </select>
+          <select id="filterRelativePeriod" class="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
+            <option value="ALL">All Periods</option>
+            <option value="THIS_WEEK">This Week</option>
+            <option value="LAST_WEEK">Last Week</option>
+            <option value="LAST_4_WEEKS">Last 4 Weeks</option>
+            <option value="LAST_12_WEEKS">Last 12 Weeks</option>
+            <option value="THIS_MONTH">This Month</option>
+            <option value="LAST_MONTH">Last Month</option>
+            <option value="THIS_QUARTER">This Quarter</option>
+          </select>
+          <div id="filterFixedWrap" class="hidden flex flex-wrap items-center gap-1.5">
+            <select id="filterWeek" class="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
+              <option value="ALL">All Weeks</option>
+            </select>
+            <input id="filterStartDate" type="date" title="From Date" class="rounded-lg border border-white/25 bg-white px-2 py-1 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none" />
+            <span class="text-xs font-bold text-white">&ndash;</span>
+            <input id="filterEndDate" type="date" title="To Date" class="rounded-lg border border-white/25 bg-white px-2 py-1 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none" />
+          </div>
+          <div id="filterDayWrap" class="hidden flex items-center gap-1.5">
+            <input id="filterSpecificDate" type="date" title="Select Specific Day" class="rounded-lg border border-white/25 bg-white px-2 py-1 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none" />
+            <span id="filterDayBadge" class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white"></span>
+          </div>
         </div>
         <div class="flex items-center gap-1.5">
           <label for="filterRegion" class="text-[11px] font-bold uppercase tracking-wide text-white">Region</label>
@@ -559,10 +580,10 @@
               <tr>
                 <th class="px-4 py-2.5">Facility</th>
                 <th class="px-3 py-2.5">Region</th>
-                <th class="px-3 py-2.5 text-right">15–21 Jun</th>
-                <th class="px-3 py-2.5 text-right">22–28 Jun</th>
-                <th class="px-3 py-2.5 text-right">29 Jun–5 Jul</th>
-                <th class="px-3 py-2.5 text-right">6–12 Jul</th>
+                <th class="px-3 py-2.5 text-right" id="tsColW1">Wk 1</th>
+                <th class="px-3 py-2.5 text-right" id="tsColW2">Wk 2</th>
+                <th class="px-3 py-2.5 text-right" id="tsColW3">Wk 3</th>
+                <th class="px-3 py-2.5 text-right" id="tsColW4">Latest Wk</th>
                 <th class="px-3 py-2.5 text-right">Total Rx</th>
                 <th class="px-4 py-2.5 text-right">Wk1&rarr;Wk4</th>
               </tr>
@@ -585,6 +606,7 @@
                 <button type="button" id="facViewPerfBtn" class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition">Performance &amp; Stock-Take</button>
                 <button type="button" id="facViewProfileBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Facility Profiles</button>
                 <button type="button" id="facViewDistrictBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">District Scorecard</button>
+                <button type="button" id="facViewMdmBtn" class="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">MDM Monitor</button>
               </div>
             </div>
             <p class="text-xs text-slate-500">Inspect stock-take compliance, adoption scores, and facility hardware/SIM profiles</p>
@@ -718,6 +740,63 @@
                 </tr>
               </thead>
               <tbody id="districtScorecardBody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- MDM Device Usage vs mSupply Sync Monitor -->
+      <div id="mdmMonitorView" class="hidden space-y-3">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 shadow-sm">
+            <span class="block text-[10px] font-bold uppercase text-emerald-800">MDM Active + Synced</span>
+            <span id="mdmHealthyCount" class="text-2xl font-extrabold text-emerald-900">0</span>
+            <span class="block text-[11px] text-emerald-700">Device used &amp; synced online</span>
+          </div>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 shadow-sm">
+            <span class="block text-[10px] font-bold uppercase text-amber-800">Used Offline (0 Sync)</span>
+            <span id="mdmOfflineGapCount" class="text-2xl font-extrabold text-amber-900">0</span>
+            <span class="block text-[11px] text-amber-800">MDM active, no internet/bundle</span>
+          </div>
+          <div class="rounded-2xl border border-rose-200 bg-rose-50/50 p-3.5 shadow-sm">
+            <span class="block text-[10px] font-bold uppercase text-rose-800">Device Unused (MDM 0)</span>
+            <span id="mdmUnusedCount" class="text-2xl font-extrabold text-rose-900">0</span>
+            <span class="block text-[11px] text-rose-700">Tablet not used in MDM</span>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+            <span class="block text-[10px] font-bold uppercase text-slate-500">MDM Data Pending</span>
+            <span id="mdmPendingCount" class="text-2xl font-extrabold text-slate-900">0</span>
+            <span class="block text-[11px] text-slate-500">No MDM date/days imported yet</span>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">MDM Last Used vs. mSupply Auto-Sync</h3>
+              <p class="text-[11px] text-slate-500">Distinguishes between devices not being used vs. devices used offline without internet connectivity</p>
+            </div>
+            <select id="mdmStatusFilter" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+              <option value="ALL">All MDM Statuses</option>
+              <option value="GAP">Used Offline (No Sync)</option>
+              <option value="HEALTHY">MDM Active + Synced</option>
+              <option value="UNUSED">Device Unused (MDM 0)</option>
+              <option value="PENDING">MDM Not Recorded</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Facility &amp; Dispensary</th>
+                  <th class="px-3 py-3">District</th>
+                  <th class="px-3 py-3">MDM Last Used</th>
+                  <th class="px-3 py-3 text-center">MDM Days</th>
+                  <th class="px-3 py-3 text-center">mSupply Usage</th>
+                  <th class="px-3 py-3 text-center">mSupply Sync</th>
+                  <th class="px-4 py-3 text-right">Diagnosis</th>
+                </tr>
+              </thead>
+              <tbody id="mdmMonitorBody" class="divide-y divide-slate-100 bg-white"></tbody>
             </table>
           </div>
         </div>
@@ -1149,6 +1228,14 @@
               <label for="entryRxCount" class="block text-[11px] font-semibold text-slate-700 mb-1">Rx Filled</label>
               <input id="entryRxCount" type="number" min="0" value="0" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900" />
             </div>
+            <div>
+              <label for="entryMdmDays" class="block text-[11px] font-semibold text-slate-700 mb-1">MDM Days (0–7)</label>
+              <input id="entryMdmDays" type="number" min="0" max="7" value="0" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label for="entryMdmLastUsed" class="block text-[11px] font-semibold text-slate-700 mb-1">MDM Last Used</label>
+              <input id="entryMdmLastUsed" type="date" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900" />
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -1225,13 +1312,65 @@
               <h2 class="text-base font-bold text-slate-900">CSV Bulk Import &amp; Export</h2>
               <p class="text-xs text-slate-500">Bulk CSV upload is restricted to <span class="font-semibold text-slate-700">Supervisor</span> accounts</p>
             </div>
-            <span id="csvRoleLockBadge" class="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">Supervisor Only</span>
+            <div class="flex items-center gap-1.5">
+              <span id="datasetBadge" class="hidden inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-bold text-teal-700 border border-teal-200">
+                <span class="h-1.5 w-1.5 rounded-full bg-teal-500"></span>
+                <span id="recordCountLabel">184 records</span>
+              </span>
+              <span id="csvRoleLockBadge" class="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">Supervisor Only</span>
+            </div>
           </div>
 
           <div id="csvUploadBox" class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center space-y-2">
             <i data-lucide="upload-cloud" class="mx-auto h-7 w-7 text-slate-400"></i>
             <p class="text-xs font-medium text-slate-700">Select a `.csv` file matching `mSupply_Weekly_Data_Template`</p>
             <input id="csvFileInput" type="file" accept=".csv,text/csv" class="mx-auto block w-full max-w-xs text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-700" />
+          </div>
+          <div id="xlsxImporterBox" class="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="file-spreadsheet" class="h-4 w-4 text-teal-700"></i>
+                <h4 class="text-xs font-bold text-slate-900">Excel (.xlsx) Multi-Sheet Merger &amp; Importer</h4>
+              </div>
+              <span class="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">KPI + MDM Auto-Merge</span>
+            </div>
+            <p class="text-[11px] text-slate-600">Upload your weekly Hospital KPIs workbook and/or MDM Daily Last Contact workbook directly. The importer scans weekly tabs, matches stores to your facility profiles, and syncs merged records to Supabase.</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <label class="block rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
+                <span class="block font-semibold text-slate-700 mb-1">1. Weekly KPIs (.xlsx)</span>
+                <input id="xlsxKpiFile" type="file" accept=".xlsx,.xls" class="block w-full text-[11px] text-slate-600 file:mr-2 file:rounded file:border-0 file:bg-teal-600 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-white hover:file:bg-teal-700" />
+              </label>
+              <label class="block rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
+                <span class="block font-semibold text-slate-700 mb-1">2. MDM Last Contact (.xlsx)</span>
+                <input id="xlsxMdmFile" type="file" accept=".xlsx,.xls" class="block w-full text-[11px] text-slate-600 file:mr-2 file:rounded file:border-0 file:bg-teal-600 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-white hover:file:bg-teal-700" />
+              </label>
+              <label class="block rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
+                <span class="block font-semibold text-slate-700 mb-1">3. Master Device List (Optional)</span>
+                <input id="xlsxMasterFile" type="file" accept=".csv,.xlsx,.xls" class="block w-full text-[11px] text-slate-600 file:mr-2 file:rounded file:border-0 file:bg-slate-600 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-white hover:file:bg-slate-700" />
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="xlsxScanBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800">
+                <i data-lucide="search" class="h-3.5 w-3.5"></i>
+                <span>Scan Weekly Tabs</span>
+              </button>
+              <button type="button" id="xlsxSelectAllBtn" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Select All</button>
+              <button type="button" id="xlsxSelectLatestBtn" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Latest Week Only</button>
+            </div>
+            <div id="xlsxWeeksPreview" class="hidden rounded-lg border border-slate-200 bg-white p-3 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">Detected Weekly Tabs</span>
+                <span id="xlsxScanSummary" class="text-[11px] text-slate-500"></span>
+              </div>
+              <div id="xlsxWeeksChecklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto text-[11px]"></div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                <span id="xlsxMergeNote" class="text-[11px] text-slate-500"></span>
+                <button type="button" id="xlsxImportBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+                  <i data-lucide="database-zap" class="h-3.5 w-3.5"></i>
+                  <span>Merge &amp; Import to Dashboard</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div id="csvRestrictedNotice" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 space-y-1">
@@ -1697,6 +1836,8 @@
         int_order: r.int_order || 0,
         sup_inv: r.sup_inv || 0,
         rx_count: r.rx_count || 0,
+        mdm_last_used: r.mdm_last_used || '',
+        mdm_usage_days: r.mdm_usage_days || 0,
         submitted_by: r.submitted_by || ''
       };
     }
@@ -1722,6 +1863,8 @@
         int_order: r.int_order || 0,
         sup_inv: r.sup_inv || 0,
         rx_count: r.rx_count || 0,
+        mdm_last_used: r.mdm_last_used || '',
+        mdm_usage_days: r.mdm_usage_days || 0,
         submitted_by: r.submitted_by || ''
       };
     }
@@ -2257,8 +2400,10 @@
         label.textContent = `${user.displayName} (${user.role})`;
         const isSup = user.role === 'Supervisor';
         document.getElementById('csvUploadBox').classList.toggle('hidden', !isSup);
+        const xBox = document.getElementById('xlsxImporterBox'); if (xBox) xBox.classList.toggle('hidden', !isSup);
         document.getElementById('csvRestrictedNotice').classList.toggle('hidden', isSup);
         document.getElementById('resetDataBtn').classList.toggle('hidden', !isSup);
+        document.getElementById('datasetBadge').classList.toggle('hidden', !isSup);
         document.getElementById('supabaseConfigCard').classList.toggle('hidden', !isSup);
         document.getElementById('adminSettingsCard').classList.toggle('hidden', !isSup);
         if (isSup) renderAdminUsers();
@@ -2295,7 +2440,7 @@
       records: structuredClone(INITIAL_DATA.records),
       nationalSummary: structuredClone(INITIAL_DATA.national_summary),
       activeTab: 'overview',
-      filters: { week: 'ALL', region: 'ALL', facilityType: 'ALL', site: 'ALL' },
+      filters: { periodType: 'relative', relativePeriod: 'ALL', week: 'ALL', startDate: '', endDate: '', specificDate: '2026-07-06', region: 'ALL', facilityType: 'ALL', site: 'ALL' },
       overviewAlertFilter: 'ALL',
       tsMode: 'top5',
       selectedCompareFacilities: ['Connaught Hospital', 'Pujehun Government Hospital', 'Port Loko Government Hospital'],
@@ -2341,9 +2486,87 @@
       document.body.removeChild(ta);
     }
 
+    function parseWeekStartDmy(str) {
+      if (!str) return null;
+      const s = String(str).trim();
+      let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return null;
+    }
+
+    function getSortedWeeks() {
+      const map = new Map();
+      for (const r of state.records) {
+        if (!map.has(r.week_label)) {
+          const d = parseWeekStartDmy(r.week_start);
+          map.set(r.week_label, d ? d.getTime() : 0);
+        }
+      }
+      return [...map.entries()].sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    }
+
+    function refreshWeekOrder() {
+      const sorted = getSortedWeeks();
+      WEEK_ORDER.length = 0;
+      WEEK_ORDER.push(...sorted);
+      for (const w of sorted) {
+        if (!WEEK_SHORT[w]) WEEK_SHORT[w] = w.replace(/\s*20\d\d$/, '');
+      }
+    }
+
     function getFilteredRecords(ignoreWeek = false) {
+      refreshWeekOrder();
+      const now = new Date();
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const dow = todayMid.getDay();
+      const thisMon = new Date(todayMid.getFullYear(), todayMid.getMonth(), todayMid.getDate() - (dow === 0 ? 6 : dow - 1));
+      const lastMon = new Date(thisMon.getFullYear(), thisMon.getMonth(), thisMon.getDate() - 7);
+
       return state.records.filter(r => {
-        if (!ignoreWeek && state.filters.week !== 'ALL' && r.week_label !== state.filters.week) return false;
+        if (!ignoreWeek) {
+          const recStart = parseWeekStartDmy(r.week_start);
+          if (state.filters.periodType === 'relative' && state.filters.relativePeriod !== 'ALL') {
+            const rp = state.filters.relativePeriod;
+            if (rp === 'THIS_WEEK' && recStart) {
+              if (recStart < thisMon) return false;
+            } else if (rp === 'LAST_WEEK' && recStart) {
+              if (recStart < lastMon || recStart >= thisMon) return false;
+            } else if (rp === 'LAST_4_WEEKS') {
+              const last4 = new Set(WEEK_ORDER.slice(-4));
+              if (!last4.has(r.week_label)) return false;
+            } else if (rp === 'LAST_12_WEEKS') {
+              const last12 = new Set(WEEK_ORDER.slice(-12));
+              if (!last12.has(r.week_label)) return false;
+            } else if (rp === 'THIS_MONTH' && recStart) {
+              if (recStart.getFullYear() !== now.getFullYear() || recStart.getMonth() !== now.getMonth()) return false;
+            } else if (rp === 'LAST_MONTH' && recStart) {
+              const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+              if (recStart.getFullYear() !== lm.getFullYear() || recStart.getMonth() !== lm.getMonth()) return false;
+            } else if (rp === 'THIS_QUARTER' && recStart) {
+              const curQ = Math.floor(now.getMonth() / 3);
+              const recQ = Math.floor(recStart.getMonth() / 3);
+              if (recStart.getFullYear() !== now.getFullYear() || recQ !== curQ) return false;
+            }
+          } else if (state.filters.periodType === 'fixed') {
+            if (state.filters.week !== 'ALL' && r.week_label !== state.filters.week) return false;
+            if (state.filters.startDate && recStart) {
+              const sD = new Date(state.filters.startDate + 'T00:00:00');
+              const recEnd = new Date(recStart.getFullYear(), recStart.getMonth(), recStart.getDate() + 6);
+              if (recEnd < sD) return false;
+            }
+            if (state.filters.endDate && recStart) {
+              const eD = new Date(state.filters.endDate + 'T23:59:59');
+              if (recStart > eD) return false;
+            }
+          } else if (state.filters.periodType === 'day' && state.filters.specificDate) {
+            if (!recStart) return false;
+            const targetD = new Date(state.filters.specificDate + 'T00:00:00');
+            const recEnd = new Date(recStart.getFullYear(), recStart.getMonth(), recStart.getDate() + 6);
+            if (targetD < recStart || targetD > recEnd) return false;
+          }
+        }
         if (state.filters.region !== 'ALL' && r.Region !== state.filters.region) return false;
         if (state.filters.facilityType !== 'ALL' && (r.Facility_Type || 'Hospital') !== state.filters.facilityType) return false;
         if (state.filters.site !== 'ALL') {
@@ -2354,6 +2577,17 @@
           if (state.filters.site === 'NON_HIV_TB' && (isHiv || isTb)) return false;
         }
         return true;
+      }).map(r => {
+        if (!ignoreWeek && state.filters.periodType === 'day' && state.filters.specificDate) {
+          const recStart = parseWeekStartDmy(r.week_start);
+          const targetD = new Date(state.filters.specificDate + 'T00:00:00');
+          if (recStart && !isNaN(targetD.getTime())) {
+            const diffIdx = Math.round((targetD - recStart) / 86400000) + 1;
+            const dayVal = (diffIdx >= 1 && diffIdx <= 7) ? (r[`day${diffIdx}`] || 0) : 0;
+            return { ...r, total_device_daily_usage: dayVal };
+          }
+        }
+        return r;
       });
     }
 
@@ -2463,8 +2697,9 @@
       const regSel = document.getElementById('filterRegion');
       const singleSel = document.getElementById('tsSingleFacilitySelect');
 
-      const weeks = [...new Set(state.records.map(r => r.week_label))];
-      weekSel.innerHTML = '<option value="ALL">All 4 Weeks</option>' + weeks.map(w => `<option value="${w}">${w}</option>`).join('');
+      refreshWeekOrder();
+      const weeks = [...WEEK_ORDER];
+      weekSel.innerHTML = '<option value="ALL">All Weeks</option>' + weeks.map(w => `<option value="${w}">${w}</option>`).join('');
       weekSel.value = state.filters.week;
 
       const regions = [...new Set(state.records.map(r => r.Region))].sort();
@@ -2852,12 +3087,17 @@
       });
 
       // Render Weekly Table
+      const recent4 = WEEK_ORDER.slice(-4);
+      ['tsColW1','tsColW2','tsColW3','tsColW4'].forEach((id, i) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = recent4[i] ? (WEEK_SHORT[recent4[i]] || recent4[i]) : '—';
+      });
       const tbody = document.getElementById('tsFacilityTableBody');
       tbody.innerHTML = facilities.map(f => {
-        const w1 = f.weeklyRx[WEEK_ORDER[0]] || 0;
-        const w2 = f.weeklyRx[WEEK_ORDER[1]] || 0;
-        const w3 = f.weeklyRx[WEEK_ORDER[2]] || 0;
-        const w4 = f.weeklyRx[WEEK_ORDER[3]] || 0;
+        const w1 = recent4[0] ? (f.weeklyRx[recent4[0]] || 0) : 0;
+        const w2 = recent4[1] ? (f.weeklyRx[recent4[1]] || 0) : 0;
+        const w3 = recent4[2] ? (f.weeklyRx[recent4[2]] || 0) : 0;
+        const w4 = recent4[3] ? (f.weeklyRx[recent4[3]] || 0) : 0;
         const delta = w4 - w1;
         const deltaBadge = delta > 0
           ? `<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">+${delta}</span>`
@@ -2982,6 +3222,99 @@
       }).join('');
     }
 
+    function renderMdmMonitor(filteredRecords) {
+      const byDev = new Map();
+      for (const r of filteredRecords) {
+        const key = `${r.Facility_Name}::${r.device_name}`;
+        if (!byDev.has(key)) {
+          byDev.set(key, {
+            facility: r.Facility_Name,
+            device: r.device_name,
+            district: r.District,
+            mdmLastUsed: '',
+            mdmDays: 0,
+            hasMdmField: false,
+            usageDays: 0,
+            syncDays: 0,
+            weeks: 0
+          });
+        }
+        const d = byDev.get(key);
+        d.weeks += 1;
+        d.usageDays += (r.total_device_daily_usage || 0);
+        d.syncDays += (r.total_days_sync || 0);
+        if (r.mdm_last_used) {
+          d.hasMdmField = true;
+          if (!d.mdmLastUsed || r.mdm_last_used > d.mdmLastUsed) d.mdmLastUsed = r.mdm_last_used;
+        }
+        if ((r.mdm_usage_days || 0) > 0) {
+          d.hasMdmField = true;
+          d.mdmDays += r.mdm_usage_days;
+        }
+      }
+
+      let healthy = 0, gap = 0, unused = 0, pending = 0;
+      const rows = [...byDev.values()].map(d => {
+        const avgUse = (d.usageDays / d.weeks).toFixed(1);
+        const avgSync = (d.syncDays / d.weeks).toFixed(1);
+        const avgMdm = (d.mdmDays / d.weeks).toFixed(1);
+        let status = 'PENDING';
+        if (!d.hasMdmField && d.usageDays === 0 && d.syncDays === 0) {
+          status = 'PENDING';
+          pending++;
+        } else if ((d.mdmDays > 0 || d.usageDays > 0) && d.syncDays > 0) {
+          status = 'HEALTHY';
+          healthy++;
+        } else if ((d.mdmDays > 0 || d.usageDays > 0) && d.syncDays === 0) {
+          status = 'GAP';
+          gap++;
+        } else {
+          status = 'UNUSED';
+          unused++;
+        }
+        return { ...d, avgUse, avgSync, avgMdm, status };
+      });
+
+      document.getElementById('mdmHealthyCount').textContent = healthy;
+      document.getElementById('mdmOfflineGapCount').textContent = gap;
+      document.getElementById('mdmUnusedCount').textContent = unused;
+      document.getElementById('mdmPendingCount').textContent = pending;
+
+      const filterVal = document.getElementById('mdmStatusFilter')?.value || 'ALL';
+      const shown = filterVal === 'ALL' ? rows : rows.filter(r => r.status === filterVal);
+      shown.sort((a, b) => {
+        const rank = { GAP: 0, UNUSED: 1, PENDING: 2, HEALTHY: 3 };
+        return rank[a.status] - rank[b.status] || a.facility.localeCompare(b.facility);
+      });
+
+      const tbody = document.getElementById('mdmMonitorBody');
+      if (!shown.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-xs text-slate-500">No devices match this MDM status filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = shown.map(r => {
+        const badge = r.status === 'HEALTHY'
+          ? '<span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Active + Synced</span>'
+          : r.status === 'GAP'
+            ? '<span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">Used Offline (No Sync)</span>'
+            : r.status === 'UNUSED'
+              ? '<span class="rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700">Device Unused</span>'
+              : '<span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">MDM Pending</span>';
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-2.5"><div class="font-bold text-slate-900">${r.facility}</div><div class="text-[11px] text-slate-500">${r.device}</div></td>
+            <td class="px-3 py-2.5 text-slate-600">${r.district}</td>
+            <td class="px-3 py-2.5 font-mono text-[11px] ${r.mdmLastUsed ? 'text-slate-900 font-semibold' : 'text-slate-400'}">${r.mdmLastUsed || 'Not imported'}</td>
+            <td class="px-3 py-2.5 text-center tabular-nums">${r.hasMdmField ? `${r.avgMdm}/7d` : '—'}</td>
+            <td class="px-3 py-2.5 text-center tabular-nums">${r.avgUse}/7d</td>
+            <td class="px-3 py-2.5 text-center tabular-nums ${r.syncDays === 0 ? 'font-bold text-rose-600' : ''}">${r.avgSync}/7d</td>
+            <td class="px-4 py-2.5 text-right">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function renderFacilities() {
       const filtered = getFilteredRecords();
       let list = computeFacilityMetrics(filtered);
@@ -3073,9 +3406,11 @@
 
       renderFacilityProfilesDirectory();
       renderDistrictScorecard(filtered);
+      renderMdmMonitor(filtered);
       const isPerf = currentFacSubView === 'perf';
       const isProfileView = currentFacSubView === 'profiles';
       const isDistrictView = currentFacSubView === 'district';
+      const isMdmView = currentFacSubView === 'mdm';
       document.getElementById('facilitiesMobileCards').classList.toggle('hidden', !isPerf);
       const desktopWrap = document.getElementById('facilitiesDesktopBody').closest('.rounded-2xl');
       if (desktopWrap) {
@@ -3084,6 +3419,7 @@
       }
       document.getElementById('facilityProfilesDirectory').classList.toggle('hidden', !isProfileView);
       document.getElementById('districtScorecardView').classList.toggle('hidden', !isDistrictView);
+      document.getElementById('mdmMonitorView').classList.toggle('hidden', !isMdmView);
     }
 
     function renderSilentEscalation(filtered) {
@@ -3837,7 +4173,7 @@
       const lines = text.trim().split(/\r?\n/);
       if (lines.length < 2) return [];
       const headers = lines[0].split(',').map(h => h.trim());
-      const numCols = new Set(['day1','day2','day3','day4','day5','day6','day7','total_device_daily_usage','total_days_sync','stocktake','inv_adj','int_order','sup_inv','rx_count']);
+      const numCols = new Set(['day1','day2','day3','day4','day5','day6','day7','total_device_daily_usage','total_days_sync','stocktake','inv_adj','int_order','sup_inv','rx_count','mdm_usage_days']);
       const out = [];
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(',');
@@ -4257,13 +4593,51 @@
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
       });
 
+      function updateDayBadge() {
+        const val = document.getElementById('filterSpecificDate').value;
+        const badge = document.getElementById('filterDayBadge');
+        if (!val || !badge) return;
+        const d = new Date(val + 'T00:00:00');
+        const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+        const dow = d.getDay();
+        const dayNum = dow === 0 ? 7 : dow;
+        badge.textContent = `${days[dow]} (Day ${dayNum}/7)`;
+      }
+      document.getElementById('filterSpecificDate').value = state.filters.specificDate;
+      updateDayBadge();
+
+      document.getElementById('filterPeriodType').addEventListener('change', e => {
+        state.filters.periodType = e.target.value;
+        const isRel = e.target.value === 'relative';
+        const isFixed = e.target.value === 'fixed';
+        const isDay = e.target.value === 'day';
+        document.getElementById('filterRelativePeriod').classList.toggle('hidden', !isRel);
+        document.getElementById('filterFixedWrap').classList.toggle('hidden', !isFixed);
+        document.getElementById('filterDayWrap').classList.toggle('hidden', !isDay);
+        renderActiveTab();
+      });
+      document.getElementById('filterSpecificDate').addEventListener('change', e => {
+        state.filters.specificDate = e.target.value;
+        updateDayBadge();
+        renderActiveTab();
+      });
+      document.getElementById('filterRelativePeriod').addEventListener('change', e => { state.filters.relativePeriod = e.target.value; renderActiveTab(); });
       document.getElementById('filterWeek').addEventListener('change', e => { state.filters.week = e.target.value; renderActiveTab(); });
+      document.getElementById('filterStartDate').addEventListener('change', e => { state.filters.startDate = e.target.value; renderActiveTab(); });
+      document.getElementById('filterEndDate').addEventListener('change', e => { state.filters.endDate = e.target.value; renderActiveTab(); });
       document.getElementById('filterRegion').addEventListener('change', e => { state.filters.region = e.target.value; renderActiveTab(); });
       document.getElementById('filterFacilityType').addEventListener('change', e => { state.filters.facilityType = e.target.value; renderActiveTab(); });
       document.getElementById('filterSite').addEventListener('change', e => { state.filters.site = e.target.value; renderActiveTab(); });
       document.getElementById('resetFiltersBtn').addEventListener('click', () => {
-        state.filters = { week: 'ALL', region: 'ALL', facilityType: 'ALL', site: 'ALL' };
+        state.filters = { periodType: 'relative', relativePeriod: 'ALL', week: 'ALL', startDate: '', endDate: '', region: 'ALL', facilityType: 'ALL', site: 'ALL' };
+        document.getElementById('filterPeriodType').value = 'relative';
+        document.getElementById('filterRelativePeriod').value = 'ALL';
+        document.getElementById('filterRelativePeriod').classList.remove('hidden');
+        document.getElementById('filterFixedWrap').classList.add('hidden');
+        document.getElementById('filterDayWrap').classList.add('hidden');
         document.getElementById('filterWeek').value = 'ALL';
+        document.getElementById('filterStartDate').value = '';
+        document.getElementById('filterEndDate').value = '';
         document.getElementById('filterRegion').value = 'ALL';
         document.getElementById('filterFacilityType').value = 'ALL';
         document.getElementById('filterSite').value = 'ALL';
@@ -4426,6 +4800,7 @@
       document.getElementById('stocktakeFilter').addEventListener('change', e => { state.stocktakeFilter = e.target.value; renderFacilities(); });
       document.getElementById('facilitySort').addEventListener('change', e => { state.facilitySort = e.target.value; renderFacilities(); });
       document.getElementById('facViewPerfBtn').addEventListener('click', () => {
+        document.getElementById('facViewMdmBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         currentFacSubView = 'perf';
         document.getElementById('facViewPerfBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
@@ -4502,7 +4877,17 @@
       });
 
       document.getElementById('scorecardGroupBy').addEventListener('change', () => renderDistrictScorecard(getFilteredRecords()));
+      document.getElementById('mdmStatusFilter').addEventListener('change', () => renderMdmMonitor(getFilteredRecords()));
+      document.getElementById('facViewMdmBtn').addEventListener('click', () => {
+        currentFacSubView = 'mdm';
+        document.getElementById('facViewMdmBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
+        document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('facViewProfileBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('facViewDistrictBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+        renderFacilities();
+      });
       document.getElementById('facViewDistrictBtn').addEventListener('click', () => {
+        document.getElementById('facViewMdmBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         currentFacSubView = 'district';
         document.getElementById('facViewDistrictBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
@@ -4511,6 +4896,7 @@
       });
 
       document.getElementById('facViewProfileBtn').addEventListener('click', () => {
+        document.getElementById('facViewMdmBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         currentFacSubView = 'profiles';
         document.getElementById('facViewProfileBtn').className = 'rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition';
         document.getElementById('facViewPerfBtn').className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
@@ -4853,6 +5239,10 @@
           base.int_order = (base.int_order || 0) + Math.max(0, Number(document.getElementById('entryIntOrder').value) || 0);
           base.sup_inv = (base.sup_inv || 0) + Math.max(0, Number(document.getElementById('entrySupInv').value) || 0);
           base.rx_count = (base.rx_count || 0) + Math.max(0, Number(document.getElementById('entryRxCount').value) || 0);
+          const mdmD = document.getElementById('entryMdmLastUsed').value;
+          if (mdmD) base.mdm_last_used = mdmD;
+          const mdmDaysVal = Math.min(7, Math.max(0, Number(document.getElementById('entryMdmDays').value) || 0));
+          if (mdmDaysVal > 0) base.mdm_usage_days = Math.max(base.mdm_usage_days || 0, mdmDaysVal);
           base.submitted_by = `${user ? user.displayName : 'Staff'} (${formatDmy(parsedDate)})`;
 
           const idx = manual.findIndex(m =>
@@ -4909,6 +5299,8 @@
           int_order: Math.max(0, Number(document.getElementById('entryIntOrder').value) || 0),
           sup_inv: Math.max(0, Number(document.getElementById('entrySupInv').value) || 0),
           rx_count: Math.max(0, Number(document.getElementById('entryRxCount').value) || 0),
+          mdm_last_used: document.getElementById('entryMdmLastUsed').value || '',
+          mdm_usage_days: Math.min(7, Math.max(0, Number(document.getElementById('entryMdmDays').value) || 0)),
           submitted_by: user ? user.displayName : 'Staff'
         };
 
@@ -4943,6 +5335,13 @@
           const parsed = parseCsv(ev.target.result);
           if (!parsed.length) { showToast('Could not parse CSV rows.'); return; }
           state.records = parsed;
+          if (sbActive && sbClient) {
+            const dbRows = parsed.map(mapAppRowToDb);
+            sbClient.from('dispensary_records').upsert(dbRows, { onConflict: 'week_label,facility_name,device_name' }).then(({ error }) => {
+              if (error) showToast('Supabase CSV sync warning: ' + error.message);
+              else showToast(`Synced ${dbRows.length} CSV records to Supabase!`);
+            });
+          }
           populateFilterDropdowns();
           renderActiveTab();
           logUserActivity('Uploaded CSV', `Imported ${parsed.length} records from ${file.name}`);
@@ -4951,7 +5350,461 @@
         reader.readAsText(file);
       });
 
-      document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+      
+      // === Excel (.xlsx) Multi-Sheet Merger & Importer ===
+      const XLSX_ALIASES = {
+        'bonthe hiv/aids': 'bonthe hiv/aids dispensary',
+        'bonthe main pharmacy': 'bonthe main pharmacy dispensary',
+        'bonthe tb': 'bonthe tb dispensary',
+        'emergency dispensary': 'emergency main dispensary',
+        'jmb hiv/aids': 'jmb hiv/aids dispensary',
+        'jmb hospital pharmacy': 'jmb hospital pharmacy dispensary',
+        'jmb main pharmacy': 'jmb main pharmacy dispensary',
+        'jui costrec': 'jui cost recovery dispensary',
+        'jui fhc': 'jui fhc dispensary',
+        'jui hiv/aids': 'jui hiv/aids dispensary',
+        'kabala hiv/aids': 'kabala hiv/aids dispensary',
+        'kabala pharmacy': 'kabala pharmacy dispensary',
+        'kabala tb': 'kabala tb dispensary',
+        'kailahun hiv/aids': 'kailahun hiv/aids dispensary',
+        'kailahun main pharmacy': 'kailahun main pharmacy dispensary',
+        'lion hiv/aids': 'lion heart hiv/aids dispensary',
+        'lion main pharmacy': 'lion heart main pharmacy dispensary',
+        'lion tb': 'lion heart tb dispensary',
+        'lumley hiv/aids': 'lumley hiv/aids dispensary',
+        'lumley main pharmacy': 'lumely main pharmacy dispensary',
+        'lumley tb': 'lumley tb dispensary',
+        'lungi hiv/aids': 'lungi hiv/aids dispensary',
+        'lungi main pharmacy': 'lungi main pharmacy dispensary',
+        'lungi tb': 'lungi tb dispensary',
+        'macauley hiv/aids': 'macauley hiv/aids dispensary',
+        'macauley main dispensary': 'macauley main pharmacy dispensary',
+        'magburaka hiv/aids': 'magburaka hiv/aids dispensary',
+        'magburaka pharmacy': 'magburaka main pharmacy dispensary',
+        'magburaka tb': 'magburaka tb dispensary',
+        'masanga hiv/aids': 'masanga hiv/aids dispensary',
+        'masanga main pharmacy': 'masanga main pharmacy dispensary',
+        'masanga tb': 'masanga tb dispensary',
+        'mattru costrec': 'mattru ubc cost recovery dispensary',
+        'mattru fhc': 'mattru ubc fhc dispensary',
+        'mattru hiv/aids': 'mattru ubc hiv/aids dispensary',
+        'mattru tb': 'mattru ubc tb dispensary',
+        'moyamba hiv/aids': 'moyamba hiv/aids dispensary',
+        'moyamba main hospital': 'moyamba main hospital dispensary',
+        'moyamba tb': 'moyamba tb dispensary',
+        'panguma hiv/aids': 'panguma hiv/aids dispensary',
+        'panguma main pharmacy': 'panguma main pharmacy dispensary',
+        'panguma tb': 'panguma tb dispensary',
+        'port loko bai bureh hiv/aids': 'bai bureh hiv/aids dispensary',
+        'port loko bai bureh pharmacy': 'bai bureh pharmacy dispensary',
+        'port loko bai bureh tb': 'bai bureh tb dispensary',
+        'wesleyan hiv/aids': 'wesleyan hiv/aids dispensary',
+        'wesleyan pharmacy': 'wesleyan main pharmacy dispensary',
+        'wesleyan tb': 'wesleyan tb dispensary',
+        '34 hiv/aids dispensary': 'wau 34 hiv/aids dispensary',
+        '34 pediatric dispensary': 'wau 34 pediatric dispensary',
+        '34 pharmacy dispensary': 'wau 34 pharmacy dispensary',
+        'connaught chest clinic dispensary': 'wau connaught chest clinic dispensary',
+        'connaught emergency dispensary': 'wau connaught emergency dispensary',
+        'connaught hiv dispensary': 'wau connaught hiv dispensary',
+        'kingharman hiv/aids dispensary': 'wau kingharman hiv/aids dispensary',
+        'kingharman anti natal dispensary': 'wau kingharman anti natal dispensary',
+        'kingharman pharmacy dispensary': 'wau kingharman pharmacy dispensary',
+        'koidu hiv dispensary': 'kono koidu hiv dispensary',
+        'pujehun maternity dispensary': 'pujehun maternity dispensing',
+        'pujehun out patient dispensary': 'pujehun outpatient dispensing',
+        'rokupa fhc dispensary': 'wau rokupa fhc dispensary',
+        'rokupa hiv dispensary': 'wau rokupa hiv dispensary',
+        'rokupa tb/leprosy dispensary': 'wau rokupa tb/leprosy dispensary',
+        'slpth childrens dispensary': 'wau slpth childrens dispensary',
+        'slpth laboratory dispensary': 'wau slpth laboratory dispensary',
+        'slpth pharmacy dispensary': 'wau slpth pharmacy dispensary',
+        'ola during fhc pharmacy dispensary': 'ola during fhc lost device',
+        'ola during scbu pharmacy dispensary': 'ola during scbu dispensary',
+        'pcmh reproductive health dispensary': 'pcmh ipc dispensary'
+      };
+
+      const XLSX_DIST_REG = {
+        'bo': ['Bo District', 'Southern'],
+        'bonthe': ['Bonthe District', 'Southern'],
+        'moyamba': ['Moyamba District', 'Southern'],
+        'pujehun': ['Pujehun District', 'Southern'],
+        'kailahun': ['Kailahun District', 'Eastern'],
+        'kenema': ['Kenema District', 'Eastern'],
+        'kono': ['Kono District', 'Eastern'],
+        'bombali': ['Bombali District', 'Northern'],
+        'makeni': ['Bombali District', 'Northern'],
+        'falaba': ['Falaba District', 'Northern'],
+        'koinadugu': ['Koinadugu District', 'Northern'],
+        'kabala': ['Koinadugu District', 'Northern'],
+        'tonkolili': ['Tonkolili District', 'Northern'],
+        'magburaka': ['Tonkolili District', 'Northern'],
+        'masanga': ['Tonkolili District', 'Northern'],
+        'lion': ['Tonkolili District', 'Northern'],
+        'kambia': ['Kambia District', 'North West'],
+        'karene': ['Karene District', 'North West'],
+        'wesleyan': ['Karene District', 'North West'],
+        'port loko': ['Port Loko District', 'North West'],
+        'bai bureh': ['Port Loko District', 'North West'],
+        'lungi': ['Port Loko District', 'North West'],
+        'wau': ['Western Area Urban District', 'Western Area'],
+        'connaught': ['Western Area Urban District', 'Western Area'],
+        'ola during': ['Western Area Urban District', 'Western Area'],
+        'pcmh': ['Western Area Urban District', 'Western Area'],
+        'rokupa': ['Western Area Urban District', 'Western Area'],
+        'kingharman': ['Western Area Urban District', 'Western Area'],
+        'lumley': ['Western Area Urban District', 'Western Area'],
+        'lumely': ['Western Area Urban District', 'Western Area'],
+        'macauley': ['Western Area Urban District', 'Western Area'],
+        'slpth': ['Western Area Urban District', 'Western Area'],
+        'jmb': ['Western Area Urban District', 'Western Area'],
+        '34 ': ['Western Area Urban District', 'Western Area'],
+        'war': ['Western Area Rural District', 'Western Area'],
+        'jui': ['Western Area Rural District', 'Western Area'],
+        'lakka': ['Western Area Rural District', 'Western Area'],
+        'emergency': ['Western Area Rural District', 'Western Area']
+      };
+
+      function normXlsxName(s) {
+        return String(s || '').toLowerCase().trim()
+          .replace(/[_-]/g, ' ').replace(/['’]/g, '').replace(/\s+/g, ' ');
+      }
+
+      function parseDateRangeText(txt, fallbackName) {
+        const s = String(txt || fallbackName || '');
+        const months = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
+        const mNames = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'];
+        // Match e.g. "21st - 27th September 2026" or "28th September - 4th October 2026"
+        const m1 = s.match(/(\d{1,2})(?:st|nd|rd|th)?\s*(?:([A-Za-z]+))?\s*[-–]\s*(\d{1,2})(?:st|nd|rd|th)?\s*([A-Za-z]+)\s*(\d{4})/i);
+        if (m1) {
+          const d1 = Number(m1[1]), mon1Str = (m1[2] || m1[4]).toLowerCase();
+          const d2 = Number(m1[3]), mon2Str = m1[4].toLowerCase(), yr = Number(m1[5]);
+          const mo1 = months[mon1Str] || months[mon2Str] || 1;
+          const mo2 = months[mon2Str] || mo1;
+          const yr1 = (mo1 > mo2) ? yr - 1 : yr;
+          const ws = `${yr1}-${String(mo1).padStart(2,'0')}-${String(d1).padStart(2,'0')}`;
+          const lbl = mo1 === mo2 ? `${d1}-${d2} ${mNames[mo2]} ${yr}` : `${d1} ${mNames[mo1]}-${d2} ${mNames[mo2]} ${yr}`;
+          return { week_label: lbl, week_start: ws };
+        }
+        return null;
+      }
+
+      function parseMdmHeaderDate(h) {
+        const s = String(h || '').trim();
+        const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+        return '';
+      }
+
+      function parseMdmTimestamp(v) {
+        if (!v) return null;
+        if (v instanceof Date && !isNaN(v)) return v;
+        if (typeof v === 'number' && window.XLSX && XLSX.SSF) {
+          const p = XLSX.SSF.parse_date_code(v);
+          if (p) return new Date(p.y, p.m - 1, p.d, p.H, p.M, p.S || 0);
+        }
+        const s = String(v).trim();
+        if (!s || /^(none|null|-|n\/a)$/i.test(s)) return null;
+        const d = new Date(s);
+        return isNaN(d) ? null : d;
+      }
+
+      function fmtTsNoComma(d) {
+        if (!d) return '';
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      let scannedXlsxState = { kpiWb: null, mdmWb: null, masterMap: {}, weeks: [] };
+
+      async function readFileAsWorkbook(file) {
+        const buf = await file.arrayBuffer();
+        return XLSX.read(buf, { type: 'array', cellDates: true });
+      }
+
+      function buildMasterLookup(extraRows) {
+        const map = {};
+        // 1. Seed from current dashboard records
+        for (const r of state.records) {
+          const k = normXlsxName(r.device_name);
+          if (k && !map[k]) {
+            map[k] = {
+              Region: r.Region, District: r.District, Chiefdom: r['Chiefdom/zone'] || '',
+              Facility_Type: r.Facility_Type || 'Hospital', Facility_Name: r.Facility_Name,
+              Device_Name: r.device_name, hiv_site: r.hiv_site || 'No', tb_site: r.tb_site || 'No'
+            };
+          }
+        }
+        // 2. Seed from Supabase facility_profiles
+        const profs = loadFacilityProfiles();
+        for (const key of Object.keys(profs)) {
+          const p = profs[key];
+          const k = normXlsxName(p.deviceName);
+          if (k) {
+            map[k] = {
+              Region: map[k]?.Region || '', District: map[k]?.District || '', Chiefdom: p.chiefdom || map[k]?.Chiefdom || '',
+              Facility_Type: p.facilityType || map[k]?.Facility_Type || 'Hospital',
+              Facility_Name: p.facilityName || map[k]?.Facility_Name || p.deviceName,
+              Device_Name: p.deviceName,
+              hiv_site: /hiv/i.test(p.deviceName) ? 'Yes' : 'No',
+              tb_site: /(^|[\s_\/])tb([\s_\/]|$)/i.test(p.deviceName) ? 'Yes' : 'No'
+            };
+          }
+        }
+        // 3. Seed from optional uploaded Master Device List
+        for (const row of (extraRows || [])) {
+          const dn = row['Device Name'] || row['device_name'] || '';
+          const k = normXlsxName(dn);
+          if (!k) continue;
+          map[k] = {
+            Region: row['Region'] || '', District: row['District'] || '', Chiefdom: row['Chiefdom'] || row['Chiefdom/zone'] || '',
+            Facility_Type: row['Facility Type'] || row['Facility_Type'] || 'Hospital',
+            Facility_Name: row['Facility Name'] || row['Facility_Name'] || dn,
+            Device_Name: dn,
+            hiv_site: row['HIV Site'] || (/hiv/i.test(dn) ? 'Yes' : 'No'),
+            tb_site: row['TB Site'] || (/(^|[\s_\/])tb([\s_\/]|$)/i.test(dn) ? 'Yes' : 'No')
+          };
+        }
+        return map;
+      }
+
+      function resolveSiteMeta(rawName, masterMap) {
+        const n = normXlsxName(rawName);
+        const canon = XLSX_ALIASES[n] || n;
+        if (masterMap[canon]) return masterMap[canon];
+        if (masterMap[n]) return masterMap[n];
+        // Infer District/Region from prefix/keywords if new site
+        let dist = '', reg = '';
+        for (const pat of Object.keys(XLSX_DIST_REG)) {
+          if (n.includes(pat)) {
+            [dist, reg] = XLSX_DIST_REG[pat];
+            break;
+          }
+        }
+        const fType = /dispensary|dispensing/i.test(rawName) ? 'Hospital'
+          : (/\bmchp\b/i.test(rawName) ? 'MCHP' : (/\bchp\b/i.test(rawName) ? 'CHP' : (/\bchc\b/i.test(rawName) ? 'CHC' : 'Hospital')));
+        return {
+          Region: reg, District: dist, Chiefdom: '', Facility_Type: fType,
+          Facility_Name: rawName.trim(), Device_Name: rawName.trim(),
+          hiv_site: /hiv/i.test(rawName) ? 'Yes' : 'No',
+          tb_site: /(^|[\s_\/])tb([\s_\/]|$)/i.test(rawName) ? 'Yes' : 'No'
+        };
+      }
+
+      document.getElementById('xlsxScanBtn').addEventListener('click', async () => {
+        if (typeof XLSX === 'undefined') { showToast('Excel parser library is still loading. Please try again in a moment.'); return; }
+        const kpiFile = document.getElementById('xlsxKpiFile').files[0];
+        const mdmFile = document.getElementById('xlsxMdmFile').files[0];
+        const masterFile = document.getElementById('xlsxMasterFile').files[0];
+        if (!kpiFile && !mdmFile) { showToast('Please select at least one Excel workbook (KPIs or MDM).'); return; }
+
+        try {
+          const kpiWb = kpiFile ? await readFileAsWorkbook(kpiFile) : null;
+          const mdmWb = mdmFile ? await readFileAsWorkbook(mdmFile) : null;
+          let extraMaster = [];
+          if (masterFile) {
+            const mWb = await readFileAsWorkbook(masterFile);
+            const firstSheet = mWb.Sheets[mWb.SheetNames[0]];
+            extraMaster = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+          }
+          const masterMap = buildMasterLookup(extraMaster);
+          const weekBuckets = {};
+
+          if (kpiWb) {
+            for (const sName of kpiWb.SheetNames) {
+              if (/analysis|dashboard|summary/i.test(sName)) continue;
+              const ws = kpiWb.Sheets[sName];
+              const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+              const r2Text = rows[1] ? rows[1].join(' ') : '';
+              const parsed = parseDateRangeText(r2Text, sName);
+              if (!parsed) continue;
+              const key = parsed.week_start;
+              if (!weekBuckets[key]) weekBuckets[key] = { week_label: parsed.week_label, week_start: key, kpiSheet: null, mdmSheet: null };
+              weekBuckets[key].kpiSheet = sName;
+            }
+          }
+
+          if (mdmWb) {
+            for (const sName of mdmWb.SheetNames) {
+              if (/analysis|dashboard|summary/i.test(sName)) continue;
+              const ws = mdmWb.Sheets[sName];
+              const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+              if (!rows.length) continue;
+              const hdr = rows[0] || [];
+              const d1 = parseMdmHeaderDate(hdr[1]);
+              const d7 = parseMdmHeaderDate(hdr[7]);
+              let parsed = null;
+              if (d1 && d7) {
+                const dt1 = new Date(d1 + 'T00:00:00');
+                const dt7 = new Date(d7 + 'T00:00:00');
+                const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'];
+                const lbl = dt1.getMonth() === dt7.getMonth()
+                  ? `${dt1.getDate()}-${dt7.getDate()} ${mNames[dt7.getMonth()]} ${dt7.getFullYear()}`
+                  : `${dt1.getDate()} ${mNames[dt1.getMonth()]}-${dt7.getDate()} ${mNames[dt7.getMonth()]} ${dt7.getFullYear()}`;
+                parsed = { week_label: lbl, week_start: d1 };
+              }
+              if (!parsed) continue;
+              const key = parsed.week_start;
+              if (!weekBuckets[key]) weekBuckets[key] = { week_label: parsed.week_label, week_start: key, kpiSheet: null, mdmSheet: null };
+              weekBuckets[key].mdmSheet = sName;
+            }
+          }
+
+          const weeks = Object.values(weekBuckets).sort((a, b) => a.week_start.localeCompare(b.week_start));
+          if (!weeks.length) { showToast('No matching weekly tabs were detected in the selected workbooks.'); return; }
+
+          scannedXlsxState = { kpiWb, mdmWb, masterMap, weeks };
+          const listEl = document.getElementById('xlsxWeeksChecklist');
+          listEl.innerHTML = weeks.map((w, idx) => {
+            const tags = [w.kpiSheet ? 'KPI' : null, w.mdmSheet ? 'MDM' : null].filter(Boolean).join(' + ');
+            const checked = idx === weeks.length - 1 ? 'checked' : '';
+            return `<label class="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1.5 cursor-pointer hover:bg-teal-50">
+              <input type="checkbox" class="xlsx-week-cb rounded text-teal-600" value="${idx}" ${checked} />
+              <span class="font-semibold text-slate-800 truncate">${w.week_label}</span>
+              <span class="ml-auto rounded bg-teal-100 px-1.5 py-0.5 text-[9px] font-bold text-teal-800">${tags}</span>
+            </label>`;
+          }).join('');
+
+          document.getElementById('xlsxScanSummary').textContent = `${weeks.length} weekly tabs found`;
+          document.getElementById('xlsxMergeNote').textContent = 'Defaulting to latest week; select more weeks if needed.';
+          document.getElementById('xlsxWeeksPreview').classList.remove('hidden');
+          document.getElementById('xlsxSelectAllBtn').classList.remove('hidden');
+          document.getElementById('xlsxSelectLatestBtn').classList.remove('hidden');
+        } catch (err) {
+          showToast('Excel scan error: ' + err.message);
+        }
+      });
+
+      document.getElementById('xlsxSelectAllBtn').addEventListener('click', () => {
+        document.querySelectorAll('.xlsx-week-cb').forEach(cb => { cb.checked = true; });
+      });
+      document.getElementById('xlsxSelectLatestBtn').addEventListener('click', () => {
+        const cbs = Array.from(document.querySelectorAll('.xlsx-week-cb'));
+        cbs.forEach((cb, i) => { cb.checked = (i === cbs.length - 1); });
+      });
+
+      document.getElementById('xlsxImportBtn').addEventListener('click', async () => {
+        const user = getSavedSession();
+        if (!user || user.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
+        const selectedIdxs = Array.from(document.querySelectorAll('.xlsx-week-cb:checked')).map(cb => Number(cb.value));
+        if (!selectedIdxs.length) { showToast('Select at least one week to import.'); return; }
+
+        const { kpiWb, mdmWb, masterMap, weeks } = scannedXlsxState;
+        const importedRows = [];
+
+        for (const idx of selectedIdxs) {
+          const w = weeks[idx];
+          const weekMap = {};
+
+          if (w.mdmSheet && mdmWb) {
+            const rows = XLSX.utils.sheet_to_json(mdmWb.Sheets[w.mdmSheet], { header: 1, defval: '' });
+            const hdr = rows[0] || [];
+            const colDates = [1,2,3,4,5,6,7].map(i => parseMdmHeaderDate(hdr[i]));
+            for (let r = 1; r < rows.length; r++) {
+              const row = rows[r];
+              const rawName = String(row[0] || '').trim();
+              if (!rawName || /^(device name|total|please note)/i.test(rawName)) continue;
+              const meta = resolveSiteMeta(rawName, masterMap);
+              const days = [0,0,0,0,0,0,0];
+              let latestTs = null;
+              for (let d = 0; d < 7; d++) {
+                const ts = parseMdmTimestamp(row[d + 1]);
+                if (ts) {
+                  if (!latestTs || ts > latestTs) latestTs = ts;
+                  const pad = n => String(n).padStart(2, '0');
+                  const tsDay = `${ts.getFullYear()}-${pad(ts.getMonth()+1)}-${pad(ts.getDate())}`;
+                  if (colDates[d] && tsDay === colDates[d]) days[d] = 1;
+                }
+              }
+              const loginVal = row[8] !== '' && row[8] != null ? Math.min(7, Math.max(0, Number(row[8]) || 0)) : days.reduce((a,b) => a+b, 0);
+              weekMap[meta.Device_Name] = {
+                meta, days, mdm_usage_days: loginVal, mdm_last_used: fmtTsNoComma(latestTs), kpi: null
+              };
+            }
+          }
+
+          if (w.kpiSheet && kpiWb) {
+            const rows = XLSX.utils.sheet_to_json(kpiWb.Sheets[w.kpiSheet], { header: 1, defval: '' });
+            let startRow = rows.findIndex(r => r && r.some(c => /^store$/i.test(String(c).trim()) || /^site name$/i.test(String(c).trim())));
+            if (startRow < 0) startRow = 4;
+            for (let r = startRow + 1; r < rows.length; r++) {
+              const row = rows[r];
+              const rawName = String(row[1] || '').trim();
+              if (!rawName || /^(store|site name|please note|total)/i.test(rawName)) continue;
+              const meta = resolveSiteMeta(rawName, masterMap);
+              const kpi = {
+                total_days_sync: Math.min(7, Math.max(0, Number(row[2]) || 0)),
+                stocktake: Math.max(0, Number(row[3]) || 0),
+                inv_adj: Math.max(0, Number(row[4]) || 0),
+                int_order: Math.max(0, Number(row[5]) || 0),
+                sup_inv: Math.max(0, Number(row[6]) || 0),
+                rx_count: Math.max(0, Number(row[7]) || 0)
+              };
+              if (!weekMap[meta.Device_Name]) {
+                weekMap[meta.Device_Name] = { meta, days: [0,0,0,0,0,0,0], mdm_usage_days: 0, mdm_last_used: '', kpi };
+              } else {
+                weekMap[meta.Device_Name].kpi = kpi;
+              }
+            }
+          }
+
+          for (const entry of Object.values(weekMap)) {
+            const m = entry.meta;
+            const k = entry.kpi || { total_days_sync: 0, stocktake: 0, inv_adj: 0, int_order: 0, sup_inv: 0, rx_count: 0 };
+            importedRows.push({
+              week_label: w.week_label,
+              week_start: w.week_start,
+              Region: m.Region,
+              District: m.District,
+              'Chiefdom/zone': m.Chiefdom || '',
+              Facility_Type: m.Facility_Type || 'Hospital',
+              Facility_Name: m.Facility_Name,
+              device_name: m.Device_Name,
+              hiv_site: m.hiv_site || 'No',
+              tb_site: m.tb_site || 'No',
+              day1: entry.days[0], day2: entry.days[1], day3: entry.days[2], day4: entry.days[3],
+              day5: entry.days[4], day6: entry.days[5], day7: entry.days[6],
+              total_device_daily_usage: entry.mdm_usage_days,
+              total_days_sync: k.total_days_sync,
+              stocktake: k.stocktake,
+              inv_adj: k.inv_adj,
+              int_order: k.int_order,
+              sup_inv: k.sup_inv,
+              rx_count: k.rx_count,
+              mdm_last_used: entry.mdm_last_used,
+              mdm_usage_days: entry.mdm_usage_days,
+              submitted_by: user.displayName || 'Excel Importer'
+            });
+          }
+        }
+
+        if (!importedRows.length) { showToast('No valid rows found in selected weeks.'); return; }
+
+        // Upsert into state.records by (week_label, Facility_Name, device_name)
+        const keyOf = r => `${r.week_label}||${r.Facility_Name}||${r.device_name}`;
+        const existingIdx = new Map(state.records.map((r, i) => [keyOf(r), i]));
+        for (const r of importedRows) {
+          if (!WEEK_ORDER.includes(r.week_label)) WEEK_ORDER.push(r.week_label);
+          const k = keyOf(r);
+          if (existingIdx.has(k)) state.records[existingIdx.get(k)] = r;
+          else { existingIdx.set(k, state.records.length); state.records.push(r); }
+        }
+
+        if (sbActive && sbClient) {
+          const dbRows = importedRows.map(mapAppRowToDb);
+          const { error } = await sbClient.from('dispensary_records').upsert(dbRows, { onConflict: 'week_label,facility_name,device_name' });
+          if (error) showToast('Imported locally; Supabase sync warning: ' + error.message);
+          else showToast(`Merged & synced ${importedRows.length} Excel records to Supabase!`);
+        } else {
+          showToast(`Merged ${importedRows.length} Excel records into dashboard!`);
+        }
+
+        populateFilterDropdowns();
+        renderActiveTab();
+        logUserActivity('Excel Import', `Merged & imported ${importedRows.length} records across ${selectedIdxs.length} week(s)`);
+      });
+
+document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         const rows = getFilteredRecords();
         if (!rows.length) { showToast('No records to export.'); return; }
         const headers = Object.keys(rows[0]);
@@ -5001,7 +5854,7 @@
         const noRate = noAir.length ? Math.round((noAir.filter(x => x.status === 'Resolved').length / noAir.length) * 100) : 0;
 
         const filterScope = [
-          `Week: ${state.filters.week}`,
+          `Period: ${state.filters.periodType === 'day' ? ('Specific Day ' + state.filters.specificDate) : state.filters.periodType === 'relative' ? state.filters.relativePeriod : (state.filters.startDate || state.filters.endDate ? (state.filters.startDate + ' to ' + state.filters.endDate) : state.filters.week)}`,
           `Region: ${state.filters.region}`,
           `Facility Type: ${state.filters.facilityType}`,
           `Site: ${state.filters.site}`
