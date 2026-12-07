@@ -14,6 +14,8 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap" />
   <style>
     :root, html[data-theme="light"] {
@@ -261,30 +263,20 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5">
-          <label for="filterRegion" class="text-[11px] font-bold uppercase tracking-wide text-white">Region</label>
-          <select id="filterRegion" class="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
-            <option value="ALL">All Regions</option>
-          </select>
+          <span class="text-[11px] font-bold uppercase tracking-wide text-white">Region</span>
+          <div id="filterRegionWrap" class="relative"></div>
         </div>
         <div class="flex items-center gap-1.5">
-          <label for="filterFacilityType" class="text-[11px] font-bold uppercase tracking-wide text-white">Facility Type</label>
-          <select id="filterFacilityType" class="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
-            <option value="ALL">All Types</option>
-            <option value="Hospital">Hospital</option>
-            <option value="Clinic">Clinic</option>
-            <option value="CHC">CHC</option>
-            <option value="CHP">CHP</option>
-            <option value="MCHP">MCHP</option>
-          </select>
+          <span class="text-[11px] font-bold uppercase tracking-wide text-white">District</span>
+          <div id="filterDistrictWrap" class="relative"></div>
         </div>
         <div class="flex items-center gap-1.5">
-          <label for="filterSite" class="text-[11px] font-bold uppercase tracking-wide text-white">Site</label>
-          <select id="filterSite" class="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-xs focus:border-teal-300 focus:outline-none">
-            <option value="ALL">All sites</option>
-            <option value="HIV">HIV</option>
-            <option value="TB">TB</option>
-            <option value="NON_HIV_TB">Non HIV and TB</option>
-          </select>
+          <span class="text-[11px] font-bold uppercase tracking-wide text-white">Facility Type</span>
+          <div id="filterFacilityTypeWrap" class="relative"></div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wide text-white">Site</span>
+          <div id="filterSiteWrap" class="relative"></div>
         </div>
         <div class="ml-auto flex items-center gap-2 flex-wrap">
           <div class="flex items-center gap-1.5">
@@ -333,6 +325,10 @@
       <button type="button" data-tab="facilities" title="Facilities &amp; Stock-Take" class="nav-tab flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
         <i data-lucide="building-2" class="h-4 w-4 shrink-0"></i>
         <span class="sidebar-label">Facilities &amp; Stock-Take</span>
+      </button>
+      <button type="button" data-tab="reports" title="Reports" class="nav-tab flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+        <i data-lucide="file-bar-chart-2" class="h-4 w-4 shrink-0"></i>
+        <span class="sidebar-label">Reports</span>
       </button>
       <button type="button" data-tab="alerts" title="Stockout Alerts" class="nav-tab flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
         <span class="flex items-center gap-2.5">
@@ -698,17 +694,8 @@
         <!-- Table Filter Bar -->
         <div class="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm flex flex-wrap items-center gap-2.5">
           <input id="profFilterSearch" type="search" placeholder="Search facility, dispensary, serial no., SIM, chiefdom..." class="w-full sm:w-64 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-teal-500 focus:outline-none" />
-          <select id="profFilterDistrict" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-teal-500 focus:outline-none">
-            <option value="ALL">All Districts</option>
-          </select>
-          <select id="profFilterType" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-teal-500 focus:outline-none">
-            <option value="ALL">All Facility Types</option>
-            <option value="Hospital">Hospital</option>
-            <option value="Clinic">Clinic</option>
-            <option value="CHC">CHC</option>
-            <option value="CHP">CHP</option>
-            <option value="MCHP">MCHP</option>
-          </select>
+          <div id="profFilterDistrictWrap" class="relative"></div>
+          <div id="profFilterTypeWrap" class="relative"></div>
           <select id="profFilterHardware" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-teal-500 focus:outline-none">
             <option value="ALL">All Device Status</option>
             <option value="RECORDED">Serial / SIM Recorded</option>
@@ -848,6 +835,65 @@
     </section>
 
     <!-- ================= STOCKOUT ALERTS TAB ================= -->
+    <section id="tab-reports" class="tab-panel hidden space-y-4 animate-fade">
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Reports &amp; Data Explorer</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="reportTypeSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-500 focus:outline-none">
+              <option value="kpi">Weekly KPI Report</option>
+              <option value="mdm">Weekly MDM Report</option>
+              <option value="perf">Facility Performance Indicator</option>
+            </select>
+            <div class="inline-flex rounded-xl bg-slate-100 p-1">
+              <button type="button" data-report-viz="pivot" class="report-viz-btn rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition">Pivot</button>
+              <button type="button" data-report-viz="column" class="report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Column</button>
+              <button type="button" data-report-viz="bar" class="report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Bar</button>
+              <button type="button" data-report-viz="line" class="report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Line</button>
+            </div>
+            <select id="reportMetricSelect" class="hidden rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-500 focus:outline-none"></select>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="reportExportExcelBtn" class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition">
+                <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i>
+                <span>Excel</span>
+              </button>
+              <button type="button" id="reportExportPdfBtn" class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 transition">
+                <i data-lucide="file-text" class="h-3.5 w-3.5"></i>
+                <span>PDF</span>
+              </button>
+              <button type="button" id="reportExportPngBtn" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                <i data-lucide="image" class="h-3.5 w-3.5"></i>
+                <span>PNG</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="reportMetaBanner" class="rounded-xl border border-teal-200 bg-teal-50/60 px-3.5 py-2 text-xs font-semibold text-teal-900 flex flex-wrap items-center justify-between gap-2">
+          <span id="reportBannerTitle">mSupply synced Data</span>
+          <span id="reportBannerCount" class="text-[11px] font-bold text-teal-700">0 rows</span>
+        </div>
+      </div>
+
+      <!-- Pivot Table Container -->
+      <div id="reportPivotWrap" class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="overflow-x-auto max-h-[540px]">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead id="reportPivotHead" class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600 sticky top-0"></thead>
+            <tbody id="reportPivotBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Chart Container (Column / Bar / Line) -->
+      <div id="reportChartWrap" class="hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="relative h-80 sm:h-96 w-full">
+          <canvas id="reportChartCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-alerts" class="tab-panel hidden space-y-4 animate-fade">
       <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1654,6 +1700,10 @@
         <i data-lucide="alert-triangle" class="h-5 w-5"></i>
         <span>Alerts</span>
         <span id="mobileAlertBadge" class="absolute top-1.5 right-3 rounded-full bg-rose-600 px-1.5 py-0.2 text-[9px] font-bold text-white">0</span>
+      </button>
+      <button type="button" data-tab="reports" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500">
+        <i data-lucide="file-bar-chart-2" class="h-5 w-5"></i>
+        <span>Reports</span>
       </button>
       <button type="button" data-tab="hubops" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-500">
         <i data-lucide="headset" class="h-5 w-5"></i>
@@ -2505,7 +2555,12 @@
       records: structuredClone(INITIAL_DATA.records),
       nationalSummary: structuredClone(INITIAL_DATA.national_summary),
       activeTab: 'overview',
-      filters: { periodType: 'relative', relativePeriod: 'ALL', week: 'ALL', startDate: '', endDate: '', specificDate: '2026-07-06', region: 'ALL', facilityType: 'ALL', site: 'ALL' },
+      filters: { periodType: 'relative', relativePeriod: 'ALL', week: 'ALL', startDate: '', endDate: '', specificDate: '2026-07-06', regions: [], districts: [], facilityTypes: [], sites: [] },
+      profFilters: { districts: [], facilityTypes: [] },
+      reportType: 'kpi',
+      reportViz: 'pivot',
+      reportMetric: 'rx_count',
+      reportSort: { colIdx: -1, dir: 'desc' },
       overviewAlertFilter: 'ALL',
       tsMode: 'top5',
       selectedCompareFacilities: ['Connaught Hospital', 'Pujehun Government Hospital', 'Port Loko Government Hospital'],
@@ -2516,7 +2571,7 @@
       facilitySort: 'score',
       alertSeverityFilter: 'ALL',
       thresholds: { minUsageForZeroSupply: 3, minSyncForZeroRx: 5, includeWatch: true },
-      charts: { overviewRx: null, mainTs: null, airtimeImpact: null }
+      charts: { overviewRx: null, mainTs: null, airtimeImpact: null, report: null }
     };
 
     function showToast(msg) {
@@ -2581,7 +2636,411 @@
       }
     }
 
-    function getFilteredRecords(ignoreWeek = false) {
+    
+    // === Reusable Multi-Select Checkbox Dropdown ===
+    function renderMultiSelect(containerId, allLabel, options, selectedVals, onChange, isHeaderTheme) {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      const selSet = new Set(selectedVals || []);
+      const count = selSet.size;
+      let btnText = allLabel;
+      if (count === 1) {
+        const hit = options.find(o => o.value === [...selSet][0]);
+        btnText = hit ? hit.label : [...selSet][0];
+      } else if (count > 1) {
+        btnText = `${count} selected`;
+      }
+      const btnCls = isHeaderTheme
+        ? 'inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-xs hover:bg-slate-50 focus:outline-none max-w-[165px]'
+        : 'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus:outline-none max-w-[175px]';
+
+      wrap.innerHTML = `
+        <button type="button" class="ms-toggle ${btnCls}">
+          <span class="truncate">${btnText}</span>
+          <span class="text-[10px] text-slate-400">▾</span>
+        </button>
+        <div class="ms-menu hidden absolute left-0 top-full mt-1 z-50 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl text-slate-800">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-1.5 mb-1.5 text-[11px]">
+            <button type="button" class="ms-all font-semibold text-teal-700 hover:underline">All</button>
+            <button type="button" class="ms-clear font-semibold text-slate-500 hover:underline">Clear</button>
+          </div>
+          <div class="max-h-52 overflow-y-auto space-y-1">
+            ${options.map(o => `
+              <label class="flex items-center gap-2 rounded-lg px-2 py-1 text-xs hover:bg-slate-50 cursor-pointer">
+                <input type="checkbox" class="ms-cb rounded text-teal-600" value="${o.value}" ${selSet.has(o.value) ? 'checked' : ''} />
+                <span class="truncate">${o.label}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      const btn = wrap.querySelector('.ms-toggle');
+      const menu = wrap.querySelector('.ms-menu');
+      btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        document.querySelectorAll('.ms-menu').forEach(m => { if (m !== menu) m.classList.add('hidden'); });
+        menu.classList.toggle('hidden');
+      });
+      menu.addEventListener('click', ev => ev.stopPropagation());
+      menu.querySelectorAll('.ms-cb').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const next = Array.from(menu.querySelectorAll('.ms-cb:checked')).map(c => c.value);
+          onChange(next);
+        });
+      });
+      wrap.querySelector('.ms-all').addEventListener('click', () => { onChange([]); });
+      wrap.querySelector('.ms-clear').addEventListener('click', () => { onChange([]); });
+    }
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.ms-menu').forEach(m => m.classList.add('hidden'));
+    });
+
+    // === Reports Module (Weekly KPI, Weekly MDM, Facility Performance Indicator) ===
+    function getActivePeriodSummary(filtered) {
+      if (state.filters.periodType === 'day' && state.filters.specificDate) return state.filters.specificDate;
+      if (state.filters.periodType === 'fixed') {
+        if (state.filters.week !== 'ALL') return state.filters.week;
+        if (state.filters.startDate || state.filters.endDate) return `${state.filters.startDate || '...'} to ${state.filters.endDate || '...'}`;
+      }
+      const recs = filtered || getFilteredRecords();
+      const weeks = [...new Set(recs.map(r => r.week_label).filter(Boolean))].sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b));
+      if (weeks.length === 1) return weeks[0];
+      if (weeks.length > 1) return `${weeks[0]} to ${weeks[weeks.length - 1]}`;
+      const rp = state.filters.relativePeriod;
+      if (rp && rp !== 'ALL') return rp.replace(/_/g, ' ');
+      return 'All Periods';
+    }
+
+    function buildReportDataset() {
+      const filtered = getFilteredRecords();
+      const periodStr = getActivePeriodSummary(filtered);
+      const rType = state.reportType || 'kpi';
+
+      if (rType === 'kpi') {
+        // Aggregate per Store (device_name) across selected period, matching Report format.xlsx
+        const byStore = new Map();
+        for (const r of filtered) {
+          const key = `${r.Facility_Name}||${r.device_name}`;
+          if (!byStore.has(key)) {
+            byStore.set(key, {
+              storeType: /dispensary|dispensing/i.test(r.device_name) ? 'dispensary' : (r.Facility_Type || 'dispensary').toLowerCase(),
+              store: r.device_name,
+              facility: r.Facility_Name,
+              district: r.District,
+              syncDays: 0, stocktake: 0, invAdj: 0, intOrder: 0, supInv: 0, rxCount: 0, weeks: 0
+            });
+          }
+          const s = byStore.get(key);
+          s.syncDays += r.total_days_sync || 0;
+          s.stocktake += r.stocktake || 0;
+          s.invAdj += r.inv_adj || 0;
+          s.intOrder += r.int_order || 0;
+          s.supInv += r.sup_inv || 0;
+          s.rxCount += r.rx_count || 0;
+          s.weeks += 1;
+        }
+        const rows = [...byStore.values()].map(s => ({
+          ...s,
+          avgSync: s.weeks > 1 ? Number((s.syncDays / s.weeks).toFixed(1)) : s.syncDays
+        })).sort((a, b) => b.syncDays - a.syncDays || b.rxCount - a.rxCount);
+
+        return {
+          title: `mSupply synced Data from ${periodStr}`,
+          headers: ['Store', 'Number of days SYNC', 'Stocktake Count', 'Inventory Adjustment Counts', 'Internal Order Count', 'Supplier Invoice Count', 'Prescription/Customer Invoice Count'],
+          rows: rows.map(r => [r.store, r.syncDays, r.stocktake, r.invAdj, r.intOrder, r.supInv, r.rxCount]),
+          rawObjects: rows,
+          metrics: [
+            { value: 'rxCount', label: 'Prescription / Customer Invoice Count' },
+            { value: 'syncDays', label: 'Number of days SYNC' },
+            { value: 'stocktake', label: 'Stocktake Count' },
+            { value: 'invAdj', label: 'Inventory Adjustment Counts' },
+            { value: 'intOrder', label: 'Internal Order Count' },
+            { value: 'supInv', label: 'Supplier Invoice Count' }
+          ]
+        };
+      }
+
+      if (rType === 'mdm') {
+        const byDev = new Map();
+        for (const r of filtered) {
+          const key = `${r.Facility_Name}||${r.device_name}`;
+          if (!byDev.has(key)) {
+            byDev.set(key, {
+              device: r.device_name,
+              facility: r.Facility_Name,
+              district: r.District,
+              mdmDaysSum: 0,
+              syncDaysSum: 0,
+              weeks: 0,
+              lastUsed: r.mdm_last_used || ''
+            });
+          }
+          const d = byDev.get(key);
+          const u = r.mdm_usage_days != null ? Number(r.mdm_usage_days) : (r.total_device_daily_usage || 0);
+          d.mdmDaysSum += u;
+          d.syncDaysSum += r.total_days_sync || 0;
+          d.weeks += 1;
+          if (r.mdm_last_used && (!d.lastUsed || r.mdm_last_used > d.lastUsed)) d.lastUsed = r.mdm_last_used;
+        }
+        const items = [...byDev.values()].map(d => {
+          const avgMdm = d.weeks ? Number((d.mdmDaysSum / d.weeks).toFixed(1)) : 0;
+          const tier = avgMdm >= 6 ? 'High Performing Users' : avgMdm >= 4 ? 'Medium Performing Users' : 'Low Performing Users';
+          return { ...d, avgMdm, tier };
+        }).sort((a, b) => b.avgMdm - a.avgMdm || a.device.localeCompare(b.device));
+
+        return {
+          title: `mSupply device daily usage report: ${periodStr}`,
+          headers: ['Device Name', 'Facility', 'District', 'MDM Login Days (/7d)', 'mSupply Sync Days', 'MDM Last Used', 'Performance Tier'],
+          rows: items.map(i => [i.device, i.facility, i.district, i.avgMdm, i.syncDaysSum, i.lastUsed || 'Pending', i.tier]),
+          rawObjects: items,
+          metrics: [
+            { value: 'avgMdm', label: 'MDM Login Days (/7d)' },
+            { value: 'syncDaysSum', label: 'mSupply Sync Days' }
+          ]
+        };
+      }
+
+      // Facility Performance Indicator (Weekly KPI Data format aggregated by Facility)
+      const byFac = new Map();
+      for (const r of filtered) {
+        const key = r.Facility_Name || 'Unknown';
+        if (!byFac.has(key)) {
+          byFac.set(key, {
+            storeType: (r.Facility_Type || 'Hospital').toLowerCase(),
+            store: key,
+            syncDays: 0, stocktake: 0, invAdj: 0, intOrder: 0, supInv: 0, rxCount: 0, weeks: 0
+          });
+        }
+        const f = byFac.get(key);
+        f.syncDays += r.total_days_sync || 0;
+        f.stocktake += r.stocktake || 0;
+        f.invAdj += r.inv_adj || 0;
+        f.intOrder += r.int_order || 0;
+        f.supInv += r.sup_inv || 0;
+        f.rxCount += r.rx_count || 0;
+        f.weeks += 1;
+      }
+      const rows = [...byFac.values()].map(f => ({
+        ...f,
+        avgSync: f.weeks > 1 ? Number((f.syncDays / f.weeks).toFixed(1)) : f.syncDays
+      })).sort((a, b) => b.syncDays - a.syncDays || b.rxCount - a.rxCount);
+
+      return {
+        title: `Facility Performance Indicator — mSupply synced Data from ${periodStr}`,
+        headers: ['Store', 'Number of days SYNC', 'Stocktake Count', 'Inventory Adjustment Counts', 'Internal Order Count', 'Supplier Invoice Count', 'Prescription/Customer Invoice Count'],
+        rows: rows.map(r => [r.store, r.syncDays, r.stocktake, r.invAdj, r.intOrder, r.supInv, r.rxCount]),
+        rawObjects: rows,
+        metrics: [
+          { value: 'rxCount', label: 'Prescription / Customer Invoice Count' },
+          { value: 'syncDays', label: 'Number of days SYNC' },
+          { value: 'stocktake', label: 'Stocktake Count' },
+          { value: 'invAdj', label: 'Inventory Adjustment Counts' },
+          { value: 'intOrder', label: 'Internal Order Count' },
+          { value: 'supInv', label: 'Supplier Invoice Count' }
+        ]
+      };
+    }
+
+    function renderReports() {
+      const ds = buildReportDataset();
+      const filtered = getFilteredRecords();
+      document.getElementById('reportBannerTitle').textContent = ds.title;
+      document.getElementById('reportBannerCount').textContent = `${ds.rows.length} rows`;
+
+      const metricSel = document.getElementById('reportMetricSelect');
+      if (!ds.metrics.some(m => m.value === state.reportMetric)) state.reportMetric = ds.metrics[0].value;
+      metricSel.innerHTML = ds.metrics.map(m => `<option value="${m.value}">${m.label}</option>`).join('');
+      metricSel.value = state.reportMetric;
+
+      const isPivot = state.reportViz === 'pivot';
+      document.getElementById('reportPivotWrap').classList.toggle('hidden', !isPivot);
+      document.getElementById('reportChartWrap').classList.toggle('hidden', isPivot);
+      metricSel.classList.toggle('hidden', isPivot);
+
+      if (isPivot) {
+        const thead = document.getElementById('reportPivotHead');
+        const tbody = document.getElementById('reportPivotBody');
+        const sortCol = state.reportSort ? state.reportSort.colIdx : -1;
+        const sortDir = state.reportSort ? state.reportSort.dir : 'desc';
+        const sortIcon = idx => sortCol === idx ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
+
+        if (state.reportType === 'mdm') {
+          let high = ds.rawObjects.filter(x => x.avgMdm >= 6);
+          let med = ds.rawObjects.filter(x => x.avgMdm >= 4 && x.avgMdm < 6);
+          let low = ds.rawObjects.filter(x => x.avgMdm < 4);
+          if (sortCol === 0) high.sort((a, b) => sortDir === 'asc' ? a.device.localeCompare(b.device) : b.device.localeCompare(a.device));
+          else if (sortCol === 1) high.sort((a, b) => sortDir === 'asc' ? a.avgMdm - b.avgMdm : b.avgMdm - a.avgMdm);
+          else if (sortCol === 2) med.sort((a, b) => sortDir === 'asc' ? a.device.localeCompare(b.device) : b.device.localeCompare(a.device));
+          else if (sortCol === 3) med.sort((a, b) => sortDir === 'asc' ? a.avgMdm - b.avgMdm : b.avgMdm - a.avgMdm);
+          else if (sortCol === 4) low.sort((a, b) => sortDir === 'asc' ? a.device.localeCompare(b.device) : b.device.localeCompare(a.device));
+          else if (sortCol === 5) low.sort((a, b) => sortDir === 'asc' ? a.avgMdm - b.avgMdm : b.avgMdm - a.avgMdm);
+
+          const maxLen = Math.max(high.length, med.length, low.length, 1);
+          thead.innerHTML = `<tr>
+            <th data-sort-col="0" class="px-3 py-2.5 bg-emerald-50 text-emerald-900 cursor-pointer select-none hover:bg-emerald-100">High Performing Users (${high.length})${sortIcon(0)}</th>
+            <th data-sort-col="1" class="px-2 py-2.5 bg-emerald-50 text-emerald-900 text-center cursor-pointer select-none hover:bg-emerald-100">Days${sortIcon(1)}</th>
+            <th data-sort-col="2" class="px-3 py-2.5 bg-amber-50 text-amber-900 cursor-pointer select-none hover:bg-amber-100">Medium Performing Users (${med.length})${sortIcon(2)}</th>
+            <th data-sort-col="3" class="px-2 py-2.5 bg-amber-50 text-amber-900 text-center cursor-pointer select-none hover:bg-amber-100">Days${sortIcon(3)}</th>
+            <th data-sort-col="4" class="px-3 py-2.5 bg-rose-50 text-rose-900 cursor-pointer select-none hover:bg-rose-100">Low Performing Users (${low.length})${sortIcon(4)}</th>
+            <th data-sort-col="5" class="px-2 py-2.5 bg-rose-50 text-rose-900 text-center cursor-pointer select-none hover:bg-rose-100">Days${sortIcon(5)}</th>
+          </tr>`;
+          let htmlRows = '';
+          for (let i = 0; i < maxLen; i++) {
+            const h = high[i], m = med[i], l = low[i];
+            htmlRows += `<tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 font-medium text-slate-900">${h ? h.device : ''}</td>
+              <td class="px-2 py-2 text-center font-bold text-emerald-700">${h ? h.avgMdm : ''}</td>
+              <td class="px-3 py-2 font-medium text-slate-900">${m ? m.device : ''}</td>
+              <td class="px-2 py-2 text-center font-bold text-amber-700">${m ? m.avgMdm : ''}</td>
+              <td class="px-3 py-2 font-medium text-slate-900">${l ? l.device : ''}</td>
+              <td class="px-2 py-2 text-center font-bold text-rose-700">${l ? l.avgMdm : ''}</td>
+            </tr>`;
+          }
+          tbody.innerHTML = htmlRows;
+        } else {
+          let displayRows = [...ds.rows];
+          if (sortCol >= 0 && sortCol < ds.headers.length) {
+            const rawNumVal = val => {
+              if (typeof val === 'number') return val;
+              const m = String(val || '').match(/^-?\d+(?:\.\d+)?/);
+              return m ? Number(m[0]) : null;
+            };
+            displayRows.sort((a, b) => {
+              const av = a[sortCol], bv = b[sortCol];
+              const an = rawNumVal(av), bn = rawNumVal(bv);
+              if (an !== null && bn !== null && !isNaN(an) && !isNaN(bn)) {
+                return sortDir === 'asc' ? an - bn : bn - an;
+              }
+              return sortDir === 'asc'
+                ? String(av || '').localeCompare(String(bv || ''))
+                : String(bv || '').localeCompare(String(av || ''));
+            });
+          }
+          thead.innerHTML = '<tr>' + ds.headers.map((h, hi) => `<th data-sort-col="${hi}" class="px-3 py-2.5 whitespace-nowrap cursor-pointer select-none hover:bg-slate-100 transition">${h}${sortIcon(hi)}</th>`).join('') + '</tr>';
+          tbody.innerHTML = displayRows.length
+            ? displayRows.map(r => `<tr class="hover:bg-slate-50">${r.map((c, ci) => `<td class="px-3 py-2 ${ci === 0 ? 'font-semibold text-slate-900' : 'tabular-nums text-slate-700'}">${typeof c === 'number' ? c.toLocaleString() : c}</td>`).join('')}</tr>`).join('')
+            : `<tr><td colspan="${ds.headers.length}" class="p-6 text-center text-slate-500">No records match the selected filters.</td></tr>`;
+        }
+        thead.querySelectorAll('[data-sort-col]').forEach(th => {
+          th.addEventListener('click', () => {
+            const ci = Number(th.dataset.sortCol);
+            if (state.reportSort.colIdx === ci) {
+              state.reportSort.dir = state.reportSort.dir === 'desc' ? 'asc' : 'desc';
+            } else {
+              state.reportSort = { colIdx: ci, dir: ci === 0 && state.reportType !== 'mdm' ? 'asc' : 'desc' };
+            }
+            renderReports();
+          });
+        });
+        return;
+      }
+
+      // Column, Bar, or Line Chart
+      const ctx = document.getElementById('reportChartCanvas');
+      if (state.charts.report) state.charts.report.destroy();
+
+      if (state.reportViz === 'line') {
+        const weeks = [...new Set(filtered.map(r => r.week_label))];
+        weeks.sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b));
+        const series = weeks.map(w => {
+          const wr = filtered.filter(r => r.week_label === w);
+          if (!wr.length) return 0;
+          if (state.reportType === 'kpi') {
+            if (state.reportMetric === 'rxCount') return wr.reduce((s, r) => s + r.rx_count, 0);
+            if (state.reportMetric === 'syncDays') return Number((wr.reduce((s, r) => s + r.total_days_sync, 0) / wr.length).toFixed(1));
+            if (state.reportMetric === 'stocktake') return wr.reduce((s, r) => s + r.stocktake, 0);
+            if (state.reportMetric === 'invAdj') return wr.reduce((s, r) => s + r.inv_adj, 0);
+            if (state.reportMetric === 'intOrder') return wr.reduce((s, r) => s + r.int_order, 0);
+            return wr.reduce((s, r) => s + r.sup_inv, 0);
+          }
+          if (state.reportType === 'mdm') {
+            if (state.reportMetric === 'avgMdm') return Number((wr.reduce((s, r) => s + (r.mdm_usage_days ?? r.total_device_daily_usage), 0) / wr.length).toFixed(1));
+            return Number((wr.reduce((s, r) => s + r.total_days_sync, 0) / wr.length).toFixed(1));
+          }
+          if (state.reportMetric === 'rxCount') return wr.reduce((s, r) => s + r.rx_count, 0);
+          if (state.reportMetric === 'syncDays') return Number((wr.reduce((s, r) => s + r.total_days_sync, 0) / wr.length).toFixed(1));
+          if (state.reportMetric === 'stocktake') return wr.reduce((s, r) => s + r.stocktake, 0);
+          if (state.reportMetric === 'invAdj') return wr.reduce((s, r) => s + r.inv_adj, 0);
+          if (state.reportMetric === 'intOrder') return wr.reduce((s, r) => s + r.int_order, 0);
+          return wr.reduce((s, r) => s + r.sup_inv, 0);
+        });
+        state.charts.report = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: weeks.map(w => WEEK_SHORT[w] || w),
+            datasets: [{
+              label: ds.metrics.find(m => m.value === state.reportMetric)?.label || state.reportMetric,
+              data: series,
+              borderColor: '#0f766e',
+              backgroundColor: 'rgba(15, 118, 110, 0.14)',
+              fill: true,
+              tension: 0.3
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      } else {
+        const top = [...ds.rawObjects].sort((a, b) => (b[state.reportMetric] || 0) - (a[state.reportMetric] || 0)).slice(0, 15);
+        const labels = top.map(x => x.store || x.device || x.name);
+        const vals = top.map(x => x[state.reportMetric] || 0);
+        state.charts.report = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: ds.metrics.find(m => m.value === state.reportMetric)?.label || state.reportMetric,
+              data: vals,
+              backgroundColor: '#0f766e',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: state.reportViz === 'bar' ? 'y' : 'x'
+          }
+        });
+      }
+    }
+
+    function exportPivotAsPng(ds) {
+      const cols = ds.headers;
+      const rows = ds.rows.slice(0, 35);
+      const colW = Math.max(120, Math.floor(1100 / cols.length));
+      const w = Math.max(800, cols.length * colW + 40);
+      const h = 90 + (rows.length + 1) * 28;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#0f766e';
+      ctx.fillRect(0, 0, w, 46);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(ds.title, 20, 29);
+
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(20, 56, w - 40, 28);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 11px sans-serif';
+      cols.forEach((col, idx) => ctx.fillText(String(col).slice(0, 22), 26 + idx * colW, 74));
+
+      ctx.font = '11px sans-serif';
+      rows.forEach((r, ri) => {
+        const y = 84 + ri * 28;
+        if (ri % 2 === 1) { ctx.fillStyle = '#f8fafc'; ctx.fillRect(20, y, w - 40, 28); }
+        ctx.fillStyle = '#334155';
+        r.forEach((val, ci) => ctx.fillText(String(val ?? '').slice(0, 24), 26 + ci * colW, y + 18));
+      });
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = `msupply_${state.reportType}_report.png`;
+      a.click();
+      showToast(`Downloaded ${a.download}`);
+    }
+
+function getFilteredRecords(ignoreWeek = false) {
       refreshWeekOrder();
       const now = new Date();
       const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -2632,14 +3091,16 @@
             if (targetD < recStart || targetD > recEnd) return false;
           }
         }
-        if (state.filters.region !== 'ALL' && r.Region !== state.filters.region) return false;
-        if (state.filters.facilityType !== 'ALL' && (r.Facility_Type || 'Hospital') !== state.filters.facilityType) return false;
-        if (state.filters.site !== 'ALL') {
+        if (state.filters.regions.length && !state.filters.regions.includes(r.Region)) return false;
+        if (state.filters.districts.length && !state.filters.districts.includes(r.District)) return false;
+        if (state.filters.facilityTypes.length && !state.filters.facilityTypes.includes(r.Facility_Type || 'Hospital')) return false;
+        if (state.filters.sites.length) {
           const isHiv = r.hiv_site === 'Yes';
           const isTb = r.tb_site ? r.tb_site === 'Yes' : /\btb\b/i.test(r.device_name || '');
-          if (state.filters.site === 'HIV' && !isHiv) return false;
-          if (state.filters.site === 'TB' && !isTb) return false;
-          if (state.filters.site === 'NON_HIV_TB' && (isHiv || isTb)) return false;
+          const matchSite = state.filters.sites.some(s =>
+            (s === 'HIV' && isHiv) || (s === 'TB' && isTb) || (s === 'NON_HIV_TB' && !isHiv && !isTb)
+          );
+          if (!matchSite) return false;
         }
         return true;
       }).map(r => {
@@ -2769,7 +3230,6 @@
 
     function populateFilterDropdowns() {
       const weekSel = document.getElementById('filterWeek');
-      const regSel = document.getElementById('filterRegion');
       const singleSel = document.getElementById('tsSingleFacilitySelect');
 
       refreshWeekOrder();
@@ -2777,9 +3237,33 @@
       weekSel.innerHTML = '<option value="ALL">All Weeks</option>' + weeks.map(w => `<option value="${w}">${w}</option>`).join('');
       weekSel.value = state.filters.week;
 
-      const regions = [...new Set(state.records.map(r => r.Region))].sort();
-      regSel.innerHTML = '<option value="ALL">All Regions</option>' + regions.map(r => `<option value="${r}">${r}</option>`).join('');
-      regSel.value = state.filters.region;
+      const regions = [...new Set(state.records.map(r => r.Region).filter(Boolean))].sort();
+      const districts = [...new Set(state.records
+        .filter(r => !state.filters.regions.length || state.filters.regions.includes(r.Region))
+        .map(r => r.District).filter(Boolean))].sort();
+      const facTypes = ['Hospital', 'Clinic', 'CHC', 'CHP', 'MCHP'];
+      const siteOpts = [
+        { value: 'HIV', label: 'HIV' },
+        { value: 'TB', label: 'TB' },
+        { value: 'NON_HIV_TB', label: 'Non HIV and TB' }
+      ];
+      renderMultiSelect('filterRegionWrap', 'All Regions', regions.map(v => ({ value: v, label: v })), state.filters.regions, vals => {
+        state.filters.regions = vals;
+        populateFilterDropdowns();
+        renderActiveTab();
+      }, true);
+      renderMultiSelect('filterDistrictWrap', 'All Districts', districts.map(v => ({ value: v, label: v })), state.filters.districts, vals => {
+        state.filters.districts = vals;
+        renderActiveTab();
+      }, true);
+      renderMultiSelect('filterFacilityTypeWrap', 'All Types', facTypes.map(v => ({ value: v, label: v })), state.filters.facilityTypes, vals => {
+        state.filters.facilityTypes = vals;
+        renderActiveTab();
+      }, true);
+      renderMultiSelect('filterSiteWrap', 'All sites', siteOpts, state.filters.sites, vals => {
+        state.filters.sites = vals;
+        renderActiveTab();
+      }, true);
 
       const facilities = [...new Set(state.records.map(r => r.Facility_Name))].sort();
       singleSel.innerHTML = facilities.map(f => `<option value="${f}">${f}</option>`).join('');
@@ -3749,20 +4233,25 @@
       const allRows = getDispensaryProfileRows();
 
       // Populate District dropdown dynamically
-      const distSel = document.getElementById('profFilterDistrict');
-      const curDist = distSel.value;
-      const districts = [...new Set(allRows.map(r => r.district))].sort();
-      distSel.innerHTML = '<option value="ALL">All Districts</option>' + districts.map(d => `<option value="${d}">${d}</option>`).join('');
-      if (districts.includes(curDist)) distSel.value = curDist;
+      const districts = [...new Set(allRows.map(r => r.district).filter(Boolean))].sort();
+      const profTypes = ['Hospital', 'Clinic', 'CHC', 'CHP', 'MCHP'];
+      renderMultiSelect('profFilterDistrictWrap', 'All Districts', districts.map(v => ({ value: v, label: v })), state.profFilters.districts, vals => {
+        state.profFilters.districts = vals;
+        profCurrentPage = 1;
+        renderFacilityProfilesDirectory();
+      }, false);
+      renderMultiSelect('profFilterTypeWrap', 'All Facility Types', profTypes.map(v => ({ value: v, label: v })), state.profFilters.facilityTypes, vals => {
+        state.profFilters.facilityTypes = vals;
+        profCurrentPage = 1;
+        renderFacilityProfilesDirectory();
+      }, false);
 
       const q = document.getElementById('profFilterSearch').value.trim().toLowerCase();
-      const fDist = distSel.value;
-      const fType = document.getElementById('profFilterType').value;
       const fHw = document.getElementById('profFilterHardware').value;
 
       const matched = allRows.filter(r => {
-        if (fDist !== 'ALL' && r.district !== fDist) return false;
-        if (fType !== 'ALL' && r.facilityType !== fType) return false;
+        if (state.profFilters.districts.length && !state.profFilters.districts.includes(r.district)) return false;
+        if (state.profFilters.facilityTypes.length && !state.profFilters.facilityTypes.includes(r.facilityType)) return false;
         if (fHw === 'RECORDED' && (!r.serialNumber && !r.simNumber)) return false;
         if (fHw === 'MISSING' && (r.serialNumber && r.simNumber)) return false;
         if (q) {
@@ -3969,6 +4458,7 @@
       else if (state.activeTab === 'facilities') renderFacilities();
       else if (state.activeTab === 'alerts') renderAlerts();
       else if (state.activeTab === 'hubops') renderHubOps();
+      else if (state.activeTab === 'reports') renderReports();
     }
 
     const HUB_OPS_KEY = 'msupply_hub_ops_v1';
@@ -4829,11 +5319,8 @@
       document.getElementById('filterWeek').addEventListener('change', e => { state.filters.week = e.target.value; renderActiveTab(); });
       document.getElementById('filterStartDate').addEventListener('change', e => { state.filters.startDate = e.target.value; renderActiveTab(); });
       document.getElementById('filterEndDate').addEventListener('change', e => { state.filters.endDate = e.target.value; renderActiveTab(); });
-      document.getElementById('filterRegion').addEventListener('change', e => { state.filters.region = e.target.value; renderActiveTab(); });
-      document.getElementById('filterFacilityType').addEventListener('change', e => { state.filters.facilityType = e.target.value; renderActiveTab(); });
-      document.getElementById('filterSite').addEventListener('change', e => { state.filters.site = e.target.value; renderActiveTab(); });
       document.getElementById('resetFiltersBtn').addEventListener('click', () => {
-        state.filters = { periodType: 'relative', relativePeriod: 'ALL', week: 'ALL', startDate: '', endDate: '', region: 'ALL', facilityType: 'ALL', site: 'ALL' };
+        state.filters = { periodType: 'relative', relativePeriod: 'ALL', week: 'ALL', startDate: '', endDate: '', regions: [], districts: [], facilityTypes: [], sites: [] };
         document.getElementById('filterPeriodType').value = 'relative';
         document.getElementById('filterRelativePeriod').value = 'ALL';
         document.getElementById('filterRelativePeriod').classList.remove('hidden');
@@ -4842,9 +5329,7 @@
         document.getElementById('filterWeek').value = 'ALL';
         document.getElementById('filterStartDate').value = '';
         document.getElementById('filterEndDate').value = '';
-        document.getElementById('filterRegion').value = 'ALL';
-        document.getElementById('filterFacilityType').value = 'ALL';
-        document.getElementById('filterSite').value = 'ALL';
+        populateFilterDropdowns();
         renderActiveTab();
       });
 
@@ -5013,7 +5498,7 @@
         const fdb = document.getElementById('facViewDispensaryBtn'); if (fdb) fdb.className = 'rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
         renderFacilities();
       });
-      ['profFilterSearch', 'profFilterDistrict', 'profFilterType', 'profFilterHardware', 'profPageSize'].forEach(id => {
+      ['profFilterSearch', 'profFilterHardware', 'profPageSize'].forEach(id => {
         const evt = id === 'profFilterSearch' ? 'input' : 'change';
         document.getElementById(id).addEventListener(evt, () => {
           profCurrentPage = 1;
@@ -6088,6 +6573,96 @@
         populateFilterDropdowns();
         renderActiveTab();
         logUserActivity('Excel Import', `Merged & imported ${importedRows.length} records across ${selectedIdxs.length} week(s)`);
+      });
+
+
+      // === Reports Tab Controls & Exports ===
+      document.getElementById('reportTypeSelect').addEventListener('change', e => {
+        state.reportType = e.target.value;
+        state.reportSort = { colIdx: -1, dir: 'desc' };
+        renderReports();
+      });
+      document.getElementById('reportMetricSelect').addEventListener('change', e => {
+        state.reportMetric = e.target.value;
+        renderReports();
+      });
+      document.querySelectorAll('.report-viz-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.reportViz = btn.dataset.reportViz;
+          document.querySelectorAll('.report-viz-btn').forEach(b => {
+            b.className = b === btn
+              ? 'report-viz-btn rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition'
+              : 'report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+          });
+          renderReports();
+        });
+      });
+
+      document.getElementById('reportExportExcelBtn').addEventListener('click', () => {
+        if (typeof XLSX === 'undefined') { showToast('Excel library loading...'); return; }
+        const ds = buildReportDataset();
+        const wb = XLSX.utils.book_new();
+        let aoa = [];
+        if (state.reportType === 'mdm') {
+          const high = ds.rawObjects.filter(x => x.avgMdm >= 6);
+          const med = ds.rawObjects.filter(x => x.avgMdm >= 4 && x.avgMdm < 6);
+          const low = ds.rawObjects.filter(x => x.avgMdm < 4);
+          const maxLen = Math.max(high.length, med.length, low.length, 1);
+          aoa.push([ds.title]);
+          aoa.push(['High Performing Users', 'Days', '', 'Medium Performing Users', 'Days', '', 'Low Performing Users', 'Days']);
+          for (let i = 0; i < maxLen; i++) {
+            const h = high[i], m = med[i], l = low[i];
+            aoa.push([h ? h.device : '', h ? h.avgMdm : '', '', m ? m.device : '', m ? m.avgMdm : '', '', l ? l.device : '', l ? l.avgMdm : '']);
+          }
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          XLSX.utils.book_append_sheet(wb, ws, 'Weekly MDM Usage');
+        } else {
+          aoa.push([]);
+          aoa.push(['', ds.title]);
+          aoa.push([]);
+          aoa.push([]);
+          aoa.push(ds.headers);
+          ds.rows.forEach(r => aoa.push(r));
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          XLSX.utils.book_append_sheet(wb, ws, state.reportType === 'kpi' ? 'Weekly KPI Data' : 'Facility Performance');
+        }
+        XLSX.writeFile(wb, `msupply_${state.reportType}_report.xlsx`);
+        showToast(`Downloaded msupply_${state.reportType}_report.xlsx`);
+      });
+
+      document.getElementById('reportExportPdfBtn').addEventListener('click', () => {
+        if (!window.jspdf || !window.jspdf.jsPDF) { showToast('PDF library still loading...'); return; }
+        const ds = buildReportDataset();
+        const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+        doc.setFontSize(14);
+        doc.setTextColor(15, 118, 110);
+        doc.text(ds.title, 40, 40);
+        let startY = 58;
+        if (state.reportViz !== 'pivot') {
+          const canvas = document.getElementById('reportChartCanvas');
+          if (canvas) {
+            const imgData = canvas.toDataURL('image/png');
+            doc.addImage(imgData, 'PNG', 40, startY, 760, 260);
+            startY += 276;
+          }
+        }
+        if (doc.autoTable) {
+          doc.autoTable({
+            startY,
+            head: [ds.headers],
+            body: ds.rows.slice(0, 120),
+            styles: { fontSize: 8 },
+            headStyles: { fillColor: [15, 118, 110] }
+          });
+        }
+        doc.save(`msupply_${state.reportType}_report.pdf`);
+        showToast(`Downloaded msupply_${state.reportType}_report.pdf`);
+      });
+
+      document.getElementById('reportExportPngBtn').addEventListener('click', () => {
+        const ds = buildReportDataset();
+        if (state.reportViz === 'pivot') exportPivotAsPng(ds);
+        else downloadChartPng('reportChartCanvas', `msupply_${state.reportType}_${state.reportViz}.png`);
       });
 
 document.getElementById('downloadCsvBtn').addEventListener('click', () => {
