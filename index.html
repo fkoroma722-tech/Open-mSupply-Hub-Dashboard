@@ -847,26 +847,41 @@
               <option value="mdm">Weekly MDM Report</option>
               <option value="perf">Facility Performance Indicator</option>
             </select>
-            <div class="inline-flex rounded-xl bg-slate-100 p-1">
-              <button type="button" data-report-viz="pivot" class="report-viz-btn rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition">Pivot</button>
-              <button type="button" data-report-viz="column" class="report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Column</button>
-              <button type="button" data-report-viz="bar" class="report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Bar</button>
-              <button type="button" data-report-viz="line" class="report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Line</button>
+            <select id="reportKpiGroupBy" class="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-900 focus:border-teal-500 focus:outline-none">
+              <option value="dispensary">Level: Dispensary Sites</option>
+              <option value="facility">Level: Facility (Accumulated)</option>
+            </select>
+            <div class="relative">
+              <button type="button" id="reportVizDropdownBtn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition">
+                <i data-lucide="bar-chart-3" class="h-3.5 w-3.5"></i>
+                <span id="reportVizLabel">Data Visualization: Pivot</span>
+                <span class="text-[10px] opacity-80">▾</span>
+              </button>
+              <div id="reportVizMenu" class="hidden absolute right-0 top-full mt-1 z-40 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-xs">
+                <button type="button" data-report-viz="pivot" class="report-viz-opt w-full text-left rounded-lg px-2.5 py-1.5 font-semibold bg-teal-50 text-teal-800">Pivot Table</button>
+                <button type="button" data-report-viz="column" class="report-viz-opt w-full text-left rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">Column Chart</button>
+                <button type="button" data-report-viz="bar" class="report-viz-opt w-full text-left rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">Bar Chart</button>
+                <button type="button" data-report-viz="line" class="report-viz-opt w-full text-left rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">Line Chart</button>
+              </div>
             </div>
             <select id="reportMetricSelect" class="hidden rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-500 focus:outline-none"></select>
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="reportExportExcelBtn" class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition">
-                <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i>
-                <span>Excel</span>
+            <div class="relative">
+              <button type="button" id="reportExportDropdownBtn" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition">
+                <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                <span>Export</span>
+                <span class="text-[10px] opacity-80">▾</span>
               </button>
-              <button type="button" id="reportExportPdfBtn" class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 transition">
-                <i data-lucide="file-text" class="h-3.5 w-3.5"></i>
-                <span>PDF</span>
-              </button>
-              <button type="button" id="reportExportPngBtn" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-                <i data-lucide="image" class="h-3.5 w-3.5"></i>
-                <span>PNG</span>
-              </button>
+              <div id="reportExportMenu" class="hidden absolute right-0 top-full mt-1 z-40 w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-xs">
+                <button type="button" id="reportExportExcelBtn" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-50">
+                  <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i><span>Excel (.xlsx)</span>
+                </button>
+                <button type="button" id="reportExportPdfBtn" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-rose-800 hover:bg-rose-50">
+                  <i data-lucide="file-text" class="h-3.5 w-3.5"></i><span>PDF (.pdf)</span>
+                </button>
+                <button type="button" id="reportExportPngBtn" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">
+                  <i data-lucide="image" class="h-3.5 w-3.5"></i><span>PNG (.png)</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -2558,6 +2573,7 @@
       filters: { periodType: 'relative', relativePeriod: 'ALL', week: 'ALL', startDate: '', endDate: '', specificDate: '2026-07-06', regions: [], districts: [], facilityTypes: [], sites: [] },
       profFilters: { districts: [], facilityTypes: [] },
       reportType: 'kpi',
+      reportKpiGroupBy: 'dispensary',
       reportViz: 'pivot',
       reportMetric: 'rx_count',
       reportSort: { colIdx: -1, dir: 'desc' },
@@ -2717,20 +2733,19 @@
       const rType = state.reportType || 'kpi';
 
       if (rType === 'kpi') {
-        // Aggregate per Store (device_name) across selected period, matching Report format.xlsx
-        const byStore = new Map();
+        const byFac = (state.reportKpiGroupBy || 'dispensary') === 'facility';
+        const grouped = new Map();
         for (const r of filtered) {
-          const key = `${r.Facility_Name}||${r.device_name}`;
-          if (!byStore.has(key)) {
-            byStore.set(key, {
-              storeType: /dispensary|dispensing/i.test(r.device_name) ? 'dispensary' : (r.Facility_Type || 'dispensary').toLowerCase(),
-              store: r.device_name,
+          const key = byFac ? (r.Facility_Name || 'Unknown') : `${r.Facility_Name}||${r.device_name}`;
+          if (!grouped.has(key)) {
+            grouped.set(key, {
+              store: byFac ? (r.Facility_Name || 'Unknown') : r.device_name,
               facility: r.Facility_Name,
               district: r.District,
               syncDays: 0, stocktake: 0, invAdj: 0, intOrder: 0, supInv: 0, rxCount: 0, weeks: 0
             });
           }
-          const s = byStore.get(key);
+          const s = grouped.get(key);
           s.syncDays += r.total_days_sync || 0;
           s.stocktake += r.stocktake || 0;
           s.invAdj += r.inv_adj || 0;
@@ -2739,13 +2754,13 @@
           s.rxCount += r.rx_count || 0;
           s.weeks += 1;
         }
-        const rows = [...byStore.values()].map(s => ({
+        const rows = [...grouped.values()].map(s => ({
           ...s,
-          avgSync: s.weeks > 1 ? Number((s.syncDays / s.weeks).toFixed(1)) : s.syncDays
+          avgSync: s.weeks ? Number((s.syncDays / s.weeks).toFixed(1)) : 0
         })).sort((a, b) => b.syncDays - a.syncDays || b.rxCount - a.rxCount);
 
         return {
-          title: `mSupply synced Data from ${periodStr}`,
+          title: `mSupply synced Data from ${periodStr}${byFac ? ' (Accumulated by Facility)' : ' (By Dispensary Site)'}`,
           headers: ['Store', 'Number of days SYNC', 'Stocktake Count', 'Inventory Adjustment Counts', 'Internal Order Count', 'Supplier Invoice Count', 'Prescription/Customer Invoice Count'],
           rows: rows.map(r => [r.store, r.syncDays, r.stocktake, r.invAdj, r.intOrder, r.supInv, r.rxCount]),
           rawObjects: rows,
@@ -2790,53 +2805,41 @@
 
         return {
           title: `mSupply device daily usage report: ${periodStr}`,
-          headers: ['Device Name', 'Facility', 'District', 'MDM Login Days (/7d)', 'mSupply Sync Days', 'MDM Last Used', 'Performance Tier'],
-          rows: items.map(i => [i.device, i.facility, i.district, i.avgMdm, i.syncDaysSum, i.lastUsed || 'Pending', i.tier]),
+          headers: ['Device Name', 'Facility', 'District', 'MDM Usage (Avg/wk)', 'Total MDM Days', 'MDM Last Used', 'Performance Tier'],
+          rows: items.map(i => [i.device, i.facility, i.district, i.avgMdm, i.mdmDaysSum, i.lastUsed || 'Pending', i.tier]),
           rawObjects: items,
           metrics: [
-            { value: 'avgMdm', label: 'MDM Login Days (/7d)' },
-            { value: 'syncDaysSum', label: 'mSupply Sync Days' }
+            { value: 'avgMdm', label: 'Avg Weekly MDM Days (/7d)' },
+            { value: 'mdmDaysSum', label: 'Total MDM Days' }
           ]
         };
       }
 
-      // Facility Performance Indicator (Weekly KPI Data format aggregated by Facility)
-      const byFac = new Map();
-      for (const r of filtered) {
-        const key = r.Facility_Name || 'Unknown';
-        if (!byFac.has(key)) {
-          byFac.set(key, {
-            storeType: (r.Facility_Type || 'Hospital').toLowerCase(),
-            store: key,
-            syncDays: 0, stocktake: 0, invAdj: 0, intOrder: 0, supInv: 0, rxCount: 0, weeks: 0
-          });
-        }
-        const f = byFac.get(key);
-        f.syncDays += r.total_days_sync || 0;
-        f.stocktake += r.stocktake || 0;
-        f.invAdj += r.inv_adj || 0;
-        f.intOrder += r.int_order || 0;
-        f.supInv += r.sup_inv || 0;
-        f.rxCount += r.rx_count || 0;
-        f.weeks += 1;
-      }
-      const rows = [...byFac.values()].map(f => ({
-        ...f,
-        avgSync: f.weeks > 1 ? Number((f.syncDays / f.weeks).toFixed(1)) : f.syncDays
-      })).sort((a, b) => b.syncDays - a.syncDays || b.rxCount - a.rxCount);
-
+      // Facility Performance Indicator (Distinct operational performance scorecard)
+      const facs = computeFacilityMetrics(filtered).sort((a, b) => b.perfScore - a.perfScore || b.totalRx - a.totalRx);
+      const rows = facs.map(f => {
+        const grade = f.perfScore >= 80 ? 'A' : f.perfScore >= 60 ? 'B' : f.perfScore >= 40 ? 'C' : 'D';
+        const ordered = f.rows.filter(x => x.int_order > 0);
+        const sInt = ordered.reduce((s, x) => s + x.int_order, 0);
+        const sSup = ordered.reduce((s, x) => s + Math.min(x.int_order, x.sup_inv), 0);
+        const ful = sInt > 0 ? Math.round((sSup / sInt) * 100) : (f.totalSupInv > 0 ? 100 : 0);
+        return {
+          name: f.name, district: f.district, type: f.type, perfScore: f.perfScore, grade,
+          avgUsage: Number(f.avgUsage.toFixed(1)), avgSync: Number(f.avgSync.toFixed(1)),
+          totalStocktake: f.totalStocktake, totalInvAdj: f.totalInvAdj, fulPct: ful, totalRx: f.totalRx
+        };
+      });
       return {
-        title: `Facility Performance Indicator — mSupply synced Data from ${periodStr}`,
-        headers: ['Store', 'Number of days SYNC', 'Stocktake Count', 'Inventory Adjustment Counts', 'Internal Order Count', 'Supplier Invoice Count', 'Prescription/Customer Invoice Count'],
-        rows: rows.map(r => [r.store, r.syncDays, r.stocktake, r.invAdj, r.intOrder, r.supInv, r.rxCount]),
+        title: `Facility Performance Indicator — ${periodStr}`,
+        headers: ['Facility', 'District', 'Type', 'Perf. Score', 'Grade', 'Avg Usage (/7d)', 'Avg Sync (/7d)', 'Stocktake', 'Inv. Adj.', 'Fulfillment %', 'Total Rx'],
+        rows: rows.map(r => [r.name, r.district, r.type, r.perfScore, r.grade, r.avgUsage, r.avgSync, r.totalStocktake, r.totalInvAdj, `${r.fulPct}%`, r.totalRx]),
         rawObjects: rows,
         metrics: [
-          { value: 'rxCount', label: 'Prescription / Customer Invoice Count' },
-          { value: 'syncDays', label: 'Number of days SYNC' },
-          { value: 'stocktake', label: 'Stocktake Count' },
-          { value: 'invAdj', label: 'Inventory Adjustment Counts' },
-          { value: 'intOrder', label: 'Internal Order Count' },
-          { value: 'supInv', label: 'Supplier Invoice Count' }
+          { value: 'perfScore', label: 'Performance Score (0-100)' },
+          { value: 'fulPct', label: 'Fulfillment %' },
+          { value: 'totalRx', label: 'Total Prescriptions' },
+          { value: 'avgSync', label: 'Avg Sync Days (/7d)' },
+          { value: 'totalInvAdj', label: 'Inventory Adjustments' }
         ]
       };
     }
@@ -2846,6 +2849,12 @@
       const filtered = getFilteredRecords();
       document.getElementById('reportBannerTitle').textContent = ds.title;
       document.getElementById('reportBannerCount').textContent = `${ds.rows.length} rows`;
+
+      const kpiGroupSel = document.getElementById('reportKpiGroupBy');
+      if (kpiGroupSel) {
+        kpiGroupSel.classList.toggle('hidden', state.reportType !== 'kpi');
+        kpiGroupSel.value = state.reportKpiGroupBy || 'dispensary';
+      }
 
       const metricSel = document.getElementById('reportMetricSelect');
       if (!ds.metrics.some(m => m.value === state.reportMetric)) state.reportMetric = ds.metrics[0].value;
@@ -2875,25 +2884,29 @@
           else if (sortCol === 4) low.sort((a, b) => sortDir === 'asc' ? a.device.localeCompare(b.device) : b.device.localeCompare(a.device));
           else if (sortCol === 5) low.sort((a, b) => sortDir === 'asc' ? a.avgMdm - b.avgMdm : b.avgMdm - a.avgMdm);
 
+          const fmtDay = x => x.weeks > 1 ? `${x.avgMdm}/wk` : `${x.avgMdm}`;
           const maxLen = Math.max(high.length, med.length, low.length, 1);
           thead.innerHTML = `<tr>
-            <th data-sort-col="0" class="px-3 py-2.5 bg-emerald-50 text-emerald-900 cursor-pointer select-none hover:bg-emerald-100">High Performing Users (${high.length})${sortIcon(0)}</th>
+            <th data-sort-col="0" class="px-3 py-2.5 bg-emerald-50 text-emerald-900 cursor-pointer select-none hover:bg-emerald-100">High Performing Users (6-7d · ${high.length})${sortIcon(0)}</th>
             <th data-sort-col="1" class="px-2 py-2.5 bg-emerald-50 text-emerald-900 text-center cursor-pointer select-none hover:bg-emerald-100">Days${sortIcon(1)}</th>
-            <th data-sort-col="2" class="px-3 py-2.5 bg-amber-50 text-amber-900 cursor-pointer select-none hover:bg-amber-100">Medium Performing Users (${med.length})${sortIcon(2)}</th>
+            <th data-sort-col="2" class="px-3 py-2.5 bg-amber-50 text-amber-900 cursor-pointer select-none hover:bg-amber-100">Medium Performing Users (4-5d · ${med.length})${sortIcon(2)}</th>
             <th data-sort-col="3" class="px-2 py-2.5 bg-amber-50 text-amber-900 text-center cursor-pointer select-none hover:bg-amber-100">Days${sortIcon(3)}</th>
-            <th data-sort-col="4" class="px-3 py-2.5 bg-rose-50 text-rose-900 cursor-pointer select-none hover:bg-rose-100">Low Performing Users (${low.length})${sortIcon(4)}</th>
+            <th data-sort-col="4" class="px-3 py-2.5 bg-rose-50 text-rose-900 cursor-pointer select-none hover:bg-rose-100">Low Performing Users (0-3d · ${low.length})${sortIcon(4)}</th>
             <th data-sort-col="5" class="px-2 py-2.5 bg-rose-50 text-rose-900 text-center cursor-pointer select-none hover:bg-rose-100">Days${sortIcon(5)}</th>
           </tr>`;
           let htmlRows = '';
           for (let i = 0; i < maxLen; i++) {
             const h = high[i], m = med[i], l = low[i];
-            htmlRows += `<tr class="hover:bg-slate-50">
-              <td class="px-3 py-2 font-medium text-slate-900">${h ? h.device : ''}</td>
-              <td class="px-2 py-2 text-center font-bold text-emerald-700">${h ? h.avgMdm : ''}</td>
-              <td class="px-3 py-2 font-medium text-slate-900">${m ? m.device : ''}</td>
-              <td class="px-2 py-2 text-center font-bold text-amber-700">${m ? m.avgMdm : ''}</td>
-              <td class="px-3 py-2 font-medium text-slate-900">${l ? l.device : ''}</td>
-              <td class="px-2 py-2 text-center font-bold text-rose-700">${l ? l.avgMdm : ''}</td>
+            const lowZero = l && l.mdmDaysSum === 0;
+            const lowNameCls = lowZero ? 'bg-rose-100 text-rose-900 font-bold' : (l ? 'bg-slate-50/60 text-slate-900 font-medium' : '');
+            const lowDayCls = lowZero ? 'bg-rose-600 text-white font-extrabold' : (l ? 'bg-amber-50 text-amber-800 font-bold' : '');
+            htmlRows += `<tr>
+              <td class="px-3 py-2 ${h ? 'bg-emerald-50/60 font-medium text-slate-900' : ''}">${h ? h.device : ''}</td>
+              <td class="px-2 py-2 text-center ${h ? 'bg-emerald-100/80 font-bold text-emerald-900' : ''}">${h ? fmtDay(h) : ''}</td>
+              <td class="px-3 py-2 ${m ? 'bg-amber-50/50 font-medium text-slate-900' : ''}">${m ? m.device : ''}</td>
+              <td class="px-2 py-2 text-center ${m ? 'bg-amber-100/80 font-bold text-amber-900' : ''}">${m ? fmtDay(m) : ''}</td>
+              <td class="px-3 py-2 ${lowNameCls}">${l ? l.device : ''}</td>
+              <td class="px-2 py-2 text-center ${lowDayCls}">${l ? fmtDay(l) : ''}</td>
             </tr>`;
           }
           tbody.innerHTML = htmlRows;
@@ -2917,8 +2930,43 @@
             });
           }
           thead.innerHTML = '<tr>' + ds.headers.map((h, hi) => `<th data-sort-col="${hi}" class="px-3 py-2.5 whitespace-nowrap cursor-pointer select-none hover:bg-slate-100 transition">${h}${sortIcon(hi)}</th>`).join('') + '</tr>';
+
+          const cellStyle = (val, ci, rowArr) => {
+            if (state.reportType === 'kpi') {
+              const num = Number(val) || 0;
+              if (ci === 1) { // Number of days SYNC
+                if (num === 0) return 'bg-rose-100 text-rose-900 font-bold';
+                if (num >= 5) return 'bg-emerald-50 text-emerald-800 font-bold';
+                return 'bg-amber-50 text-amber-800 font-semibold';
+              }
+              if (ci === 2 && num > 0) return 'bg-emerald-50/70 text-emerald-800 font-semibold';
+              if (ci === 3 && num > 0) return 'bg-sky-50 text-sky-800 font-semibold';
+              if (ci === 4 && num > 0 && Number(rowArr[5]) === 0) return 'bg-rose-50 text-rose-800 font-bold';
+              if (ci === 6) {
+                if (num === 0) return 'bg-rose-50/70 text-rose-700 font-semibold';
+                if (num >= 50) return 'bg-emerald-50 text-emerald-800 font-bold';
+              }
+            } else if (state.reportType === 'perf') {
+              if (ci === 3) {
+                const sc = Number(val) || 0;
+                return sc >= 80 ? 'bg-emerald-100 text-emerald-900 font-bold' : sc >= 60 ? 'bg-teal-50 text-teal-800 font-bold' : sc >= 40 ? 'bg-amber-50 text-amber-800 font-bold' : 'bg-rose-100 text-rose-900 font-bold';
+              }
+              if (ci === 4) {
+                if (val === 'A') return 'bg-emerald-600 text-white font-extrabold text-center';
+                if (val === 'B') return 'bg-teal-600 text-white font-bold text-center';
+                if (val === 'C') return 'bg-amber-500 text-white font-bold text-center';
+                return 'bg-rose-600 text-white font-bold text-center';
+              }
+              if (ci === 9) {
+                const fp = parseInt(val, 10) || 0;
+                return fp >= 80 ? 'bg-emerald-50 text-emerald-800 font-bold' : fp >= 40 ? 'bg-amber-50 text-amber-800 font-semibold' : 'bg-rose-50 text-rose-800 font-bold';
+              }
+            }
+            return ci === 0 ? 'font-semibold text-slate-900' : 'tabular-nums text-slate-700';
+          };
+
           tbody.innerHTML = displayRows.length
-            ? displayRows.map(r => `<tr class="hover:bg-slate-50">${r.map((c, ci) => `<td class="px-3 py-2 ${ci === 0 ? 'font-semibold text-slate-900' : 'tabular-nums text-slate-700'}">${typeof c === 'number' ? c.toLocaleString() : c}</td>`).join('')}</tr>`).join('')
+            ? displayRows.map(r => `<tr class="hover:bg-slate-50/80">${r.map((c, ci) => `<td class="px-3 py-2 tabular-nums ${cellStyle(c, ci, r)}">${typeof c === 'number' ? c.toLocaleString() : c}</td>`).join('')}</tr>`).join('')
             : `<tr><td colspan="${ds.headers.length}" class="p-6 text-center text-slate-500">No records match the selected filters.</td></tr>`;
         }
         thead.querySelectorAll('[data-sort-col]').forEach(th => {
@@ -2955,14 +3003,13 @@
           }
           if (state.reportType === 'mdm') {
             if (state.reportMetric === 'avgMdm') return Number((wr.reduce((s, r) => s + (r.mdm_usage_days ?? r.total_device_daily_usage), 0) / wr.length).toFixed(1));
-            return Number((wr.reduce((s, r) => s + r.total_days_sync, 0) / wr.length).toFixed(1));
+            return wr.reduce((s, r) => s + (r.mdm_usage_days ?? r.total_device_daily_usage), 0);
           }
-          if (state.reportMetric === 'rxCount') return wr.reduce((s, r) => s + r.rx_count, 0);
-          if (state.reportMetric === 'syncDays') return Number((wr.reduce((s, r) => s + r.total_days_sync, 0) / wr.length).toFixed(1));
-          if (state.reportMetric === 'stocktake') return wr.reduce((s, r) => s + r.stocktake, 0);
-          if (state.reportMetric === 'invAdj') return wr.reduce((s, r) => s + r.inv_adj, 0);
-          if (state.reportMetric === 'intOrder') return wr.reduce((s, r) => s + r.int_order, 0);
-          return wr.reduce((s, r) => s + r.sup_inv, 0);
+          const fm = computeFacilityMetrics(wr);
+          if (state.reportMetric === 'perfScore') return fm.length ? Math.round(fm.reduce((s, f) => s + f.perfScore, 0) / fm.length) : 0;
+          if (state.reportMetric === 'totalRx') return wr.reduce((s, r) => s + r.rx_count, 0);
+          if (state.reportMetric === 'totalInvAdj') return wr.reduce((s, r) => s + r.inv_adj, 0);
+          return Number((wr.reduce((s, r) => s + r.total_days_sync, 0) / wr.length).toFixed(1));
         });
         state.charts.report = new Chart(ctx, {
           type: 'line',
@@ -6586,14 +6633,48 @@ function getFilteredRecords(ignoreWeek = false) {
         state.reportMetric = e.target.value;
         renderReports();
       });
-      document.querySelectorAll('.report-viz-btn').forEach(btn => {
+      const kpiGrpEl = document.getElementById('reportKpiGroupBy');
+      if (kpiGrpEl) {
+        kpiGrpEl.addEventListener('change', e => {
+          state.reportKpiGroupBy = e.target.value;
+          state.reportSort = { colIdx: -1, dir: 'desc' };
+          renderReports();
+        });
+      }
+      const vizBtn = document.getElementById('reportVizDropdownBtn');
+      const vizMenu = document.getElementById('reportVizMenu');
+      const expBtn = document.getElementById('reportExportDropdownBtn');
+      const expMenu = document.getElementById('reportExportMenu');
+      if (vizBtn && vizMenu) {
+        vizBtn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (expMenu) expMenu.classList.add('hidden');
+          vizMenu.classList.toggle('hidden');
+        });
+      }
+      if (expBtn && expMenu) {
+        expBtn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (vizMenu) vizMenu.classList.add('hidden');
+          expMenu.classList.toggle('hidden');
+        });
+      }
+      document.addEventListener('click', () => {
+        if (vizMenu) vizMenu.classList.add('hidden');
+        if (expMenu) expMenu.classList.add('hidden');
+      });
+      document.querySelectorAll('.report-viz-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           state.reportViz = btn.dataset.reportViz;
-          document.querySelectorAll('.report-viz-btn').forEach(b => {
+          const lblMap = { pivot: 'Pivot', column: 'Column', bar: 'Bar', line: 'Line' };
+          const lblEl = document.getElementById('reportVizLabel');
+          if (lblEl) lblEl.textContent = `Data Visualization: ${lblMap[state.reportViz] || 'Pivot'}`;
+          document.querySelectorAll('.report-viz-opt').forEach(b => {
             b.className = b === btn
-              ? 'report-viz-btn rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white transition'
-              : 'report-viz-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+              ? 'report-viz-opt w-full text-left rounded-lg px-2.5 py-1.5 font-semibold bg-teal-50 text-teal-800'
+              : 'report-viz-opt w-full text-left rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50';
           });
+          if (vizMenu) vizMenu.classList.add('hidden');
           renderReports();
         });
       });
