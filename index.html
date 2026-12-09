@@ -1899,10 +1899,22 @@
               <span class="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">Daily &rarr; Weekly Auto-Aggregate</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <label class="block rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
-                <span class="block font-semibold text-slate-700 mb-1">1. Report Date</span>
-                <input id="rawDailyDate" type="date" class="w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-900" />
-              </label>
+              <div class="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] space-y-1.5">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-semibold text-slate-700">1. Report Date / Range</span>
+                  <span id="rawDailyRangePreview" class="text-[10px] font-semibold text-indigo-700"></span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <span class="block text-[10px] text-slate-400">From</span>
+                    <input id="rawDailyDate" type="date" aria-label="Report Start Date" class="w-full rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] text-slate-900" />
+                  </div>
+                  <div>
+                    <span class="block text-[10px] text-slate-400">To (optional)</span>
+                    <input id="rawDailyEndDate" type="date" aria-label="Report End Date" class="w-full rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] text-slate-900" />
+                  </div>
+                </div>
+              </div>
               <label class="block rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
                 <span class="block font-semibold text-slate-700 mb-1">2. Raw Sync Stats (.csv)</span>
                 <input id="rawDailySyncFile" type="file" accept=".csv,text/csv" class="block w-full text-[11px] text-slate-600 file:mr-2 file:rounded file:border-0 file:bg-indigo-600 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-white hover:file:bg-indigo-700" />
@@ -3501,7 +3513,8 @@
       '15-21 June 2026': '15–21 Jun',
       '22-28 June 2026': '22–28 Jun',
       '29 June-5 July 2026': '29 Jun–5 Jul',
-      '6-12 July 2026': '6–12 Jul'
+      '6-12 July 2026': '6–12 Jul',
+      '30 Nov-6 Dec 2026': '30 Nov–6 Dec'
     };
     const CHART_COLORS = ['#0d9488', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#059669'];
 
@@ -8432,7 +8445,23 @@ function getFilteredRecords(ignoreWeek = false) {
 
       // === Raw Daily Export Importer (Unedited Sync CSV + ManageEngine MDM Excel) ===
       const rdDateEl = document.getElementById('rawDailyDate');
+      const rdEndEl = document.getElementById('rawDailyEndDate');
+      const rdPreviewEl = document.getElementById('rawDailyRangePreview');
       if (rdDateEl && !rdDateEl.value) rdDateEl.value = new Date().toISOString().slice(0, 10);
+      function updateRawDatePreview() {
+        if (!rdDateEl || !rdPreviewEl) return;
+        const s = rdDateEl.value;
+        const e = rdEndEl ? rdEndEl.value : '';
+        if (!s) { rdPreviewEl.textContent = ''; return; }
+        const info = getWeekInfoForDate(e || s);
+        rdPreviewEl.textContent = e && e !== s ? `Range → ${info.week_label}` : info.week_label;
+      }
+      rdDateEl?.addEventListener('change', () => {
+        if (rdEndEl && rdEndEl.value && rdEndEl.value < rdDateEl.value) rdEndEl.value = rdDateEl.value;
+        updateRawDatePreview();
+      });
+      rdEndEl?.addEventListener('change', updateRawDatePreview);
+      updateRawDatePreview();
 
       function parseQuotedCsv(text) {
         const rows = [];
@@ -8477,12 +8506,15 @@ function getFilteredRecords(ignoreWeek = false) {
       document.getElementById('rawDailyImportBtn').addEventListener('click', async () => {
         const user = getSavedSession();
         if (!user || user.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
-        const dateStr = document.getElementById('rawDailyDate').value;
+        const startDateStr = document.getElementById('rawDailyDate').value;
+        const endDateStr = (document.getElementById('rawDailyEndDate')?.value || '').trim();
+        const dateStr = endDateStr && endDateStr >= startDateStr ? endDateStr : startDateStr;
         const syncFile = document.getElementById('rawDailySyncFile').files[0];
         const mdmFile = document.getElementById('rawDailyMdmFile').files[0];
         const invFile = document.getElementById('rawDailyInvFile').files[0];
         const dispOnly = document.getElementById('rawDailyDispensaryOnly').checked;
-        if (!dateStr) { showToast('Please select the Report Date.'); return; }
+        if (!startDateStr) { showToast('Please select the Report Start Date.'); return; }
+        if (endDateStr && endDateStr < startDateStr) { showToast('End Date cannot be earlier than Start Date.'); return; }
         if (!syncFile && !mdmFile && !invFile) { showToast('Please select at least one raw file (Sync CSV, MDM Excel, or Inventory Adj. CSV).'); return; }
 
         try {
