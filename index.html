@@ -2691,7 +2691,8 @@
           <a href="#sec-mdm" class="block rounded-lg px-2.5 py-1.5 hover:bg-teal-50 hover:text-teal-800 transition">5. MDM Monitor</a>
           <a href="#sec-replenish" class="block rounded-lg px-2.5 py-1.5 hover:bg-teal-50 hover:text-teal-800 transition">6. Replenishment &amp; Hub Ops</a>
           <a href="#sec-reports" class="block rounded-lg px-2.5 py-1.5 hover:bg-teal-50 hover:text-teal-800 transition">7. Reports: What They Mean</a>
-          <a href="#sec-import" class="block rounded-lg px-2.5 py-1.5 hover:bg-teal-50 hover:text-teal-800 transition">8. Uploading Raw Data &amp; Supabase</a>
+          <a href="#sec-import" class="block rounded-lg px-2.5 py-1.5 hover:bg-teal-50 hover:text-teal-800 transition">8. Uploading Data (.csv &amp; .xlsx)</a>
+          <a href="#sec-rollout" class="block rounded-lg px-2.5 py-1.5 hover:bg-teal-50 hover:text-teal-800 transition">9. Rollout Map &amp; Security</a>
         </nav>
         <div class="border-t border-slate-100 pt-3 text-[11px] text-slate-500 space-y-1">
           <p class="font-bold text-slate-700">Need Administrator Help?</p>
@@ -2939,17 +2940,31 @@
       <!-- Section 8 -->
       <section id="sec-import" class="doc-card p-5 sm:p-6 space-y-3">
         <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h2 class="text-lg font-bold text-slate-900">8. Uploading Raw Data Without Editing &amp; Supabase Sync</h2>
+          <h2 class="text-lg font-bold text-slate-900">8. Uploading Data (.csv &amp; .xlsx) &amp; Supabase Sync</h2>
           <span class="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700">Step 8</span>
         </div>
         <p class="text-xs text-slate-700 leading-relaxed">
-          Supervisors can upload unedited exports in <strong>Data Entry &amp; Import &rarr; Raw Daily Export Importer</strong>:
+          All three uploaders in <strong>Data Entry &amp; Import</strong> (Bulk Weekly Importer, Multi-Sheet Merger &amp; Importer, and <strong>Raw Daily Export Importer</strong>) accept both <strong><code>.csv</code></strong> and <strong><code>.xlsx</code> / <code>.xls</code></strong> files (Supervisor access required):
         </p>
         <ol class="list-decimal pl-5 space-y-1.5 text-xs text-slate-700">
-          <li>Select any <strong>Report Date</strong> within the target week.</li>
-          <li>Attach <strong>Dashboard Sync Upload.csv</strong>, the multi-sheet <strong>Geo-Tracking Status .xlsx</strong> (<code>Mon</code>–<code>Sun</code> tabs are parsed automatically in one upload), and/or <strong>Inventory adjustments .csv</strong>.</li>
-          <li>Click <strong>Import &amp; Merge</strong>. The dashboard matches metadata automatically, updates Supply &amp; Device Health, and pushes the merged weekly records straight to Supabase (<code>dispensary_records</code>).</li>
+          <li>Select the <strong>From</strong> and optional <strong>To</strong> Report Date / Range for the target week.</li>
+          <li>Attach <strong>Raw Sync Stats</strong> (<code>.csv</code> or 7-sheet <code>Mon</code>–<code>Sun</code> <code>.xlsx</code>), <strong>Raw MDM Export</strong> (<code>.xlsx</code> <code>Mon</code>–<code>Sun</code> or <code>.csv</code>), and/or <strong>Raw Inventory Adj.</strong> (<code>.csv</code> or <code>.xlsx</code>). Multi-sheet workbooks aggregate all 7 days automatically and overwrite cleanly on re-upload.</li>
+          <li>Keep <strong>Dispensaries only</strong> checked to exclude district/DMS parent stores. Training/test devices are excluded automatically.</li>
+          <li>Click <strong>Import &amp; Merge</strong> to match site metadata, update Supply &amp; Device Health, and sync the merged weekly records to Supabase (<code>dispensary_records</code>).</li>
         </ol>
+      </section>
+
+      <!-- Section 9 -->
+      <section id="sec-rollout" class="doc-card p-5 sm:p-6 space-y-3">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <h2 class="text-lg font-bold text-slate-900">9. District Rollout Map, Supervisor Editing &amp; Security</h2>
+          <span class="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-700">Step 9</span>
+        </div>
+        <div class="space-y-2.5 text-xs text-slate-700 leading-relaxed">
+          <p><strong>Open mSupply District Rollout Map (Overview):</strong> Displays all 16 districts of Sierra Leone color-coded as <strong>Complete</strong> (green), <strong>Ongoing</strong> (amber), or <strong>Yet to be completed</strong> (red). Hover any district for live stats, click a district to filter the dashboard, or export the map as PNG. Supervisors can update any district's rollout status and completion notes directly from the map panel.</p>
+          <p><strong>Supervisor-Only Editing &amp; Training Exclusion:</strong> Training, test, and demo devices are automatically filtered out of all KPIs, charts, tables, and exports. Editing <strong>Facility Profiles</strong> and all <strong>Device Profile</strong> fields is restricted to <strong>Supervisor</strong> accounts; Viewers have read-only access.</p>
+          <p><strong>Session Security (15-Minute Auto-Logout):</strong> Signed-in sessions automatically sign out after <strong>15 minutes</strong> of inactivity to protect Ministry of Health data.</p>
+        </div>
       </section>
     </main>
   </div>
