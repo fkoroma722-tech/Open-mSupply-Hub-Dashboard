@@ -1282,6 +1282,7 @@
               <option value="kpi">Weekly KPI Report</option>
               <option value="mdm">Weekly MDM Report</option>
               <option value="perf">Facility Performance Indicator</option>
+              <option value="hub_queries">Hub Operations Queries Report</option>
             </select>
             <select id="reportKpiGroupBy" class="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-900 focus:border-teal-500 focus:outline-none">
               <option value="dispensary">Level: Dispensary Sites</option>
@@ -1686,6 +1687,132 @@
         </form>
 
         <div id="supportQueryList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+      </div>
+
+      <!-- 6. Partner & District Data Bundle Subscriptions -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Partner Data Bundle Subscriptions (By District)</h2>
+            <p class="text-xs text-slate-500">Track partner-specific tablet data bundle expiry dates across supported districts. Expiring bundles (&le;5 days) trigger Email &amp; SMS alerts.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="partnerBundleAlertBadge" class="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-[11px] font-bold text-amber-800">0 expiring</span>
+            <button type="button" id="sendBundleSmsAlertBtn" class="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition">
+              <i data-lucide="message-square" class="h-3.5 w-3.5"></i>
+              <span>Send SMS Alert</span>
+            </button>
+            <button type="button" id="exportPartnerBundlesCsvBtn" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+              <i data-lucide="download" class="h-3.5 w-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <form id="partnerBundleForm" class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label for="pbPartner" class="block text-[11px] font-semibold text-slate-700 mb-1">Partner / Sponsor *</label>
+              <input id="pbPartner" type="text" required placeholder="e.g. UNICEF, Global Fund, MSF" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+            <div>
+              <label for="pbDistricts" class="block text-[11px] font-semibold text-slate-700 mb-1">Supported District(s) *</label>
+              <input id="pbDistricts" type="text" required placeholder="e.g. Bo, Moyamba, Pujehun" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+            <div>
+              <label for="pbPlan" class="block text-[11px] font-semibold text-slate-700 mb-1">Data Bundle Plan</label>
+              <input id="pbPlan" type="text" placeholder="e.g. 10 GB Monthly" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+            <div>
+              <label for="pbExpiryDate" class="block text-[11px] font-semibold text-slate-700 mb-1">Expiry Date *</label>
+              <input id="pbExpiryDate" type="date" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+            <div>
+              <label for="pbContact" class="block text-[11px] font-semibold text-slate-700 mb-1">Focal Contact (Phone/Email)</label>
+              <input id="pbContact" type="text" placeholder="+232... / email" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Supervisor access required to add, renew, or delete partner bundle records.</span>
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 active:scale-95 transition">
+              <i data-lucide="wifi" class="h-4 w-4"></i>
+              <span>Add / Save Partner Bundle</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead class="bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+              <tr>
+                <th class="px-3 py-2.5">Partner</th>
+                <th class="px-3 py-2.5">District(s)</th>
+                <th class="px-3 py-2.5">Plan</th>
+                <th class="px-3 py-2.5">Expiry Date</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5">Focal Contact</th>
+                <th class="px-3 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="partnerBundleTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 7. Hub Operations Meeting Minutes & Details -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Hub Operations Meeting Minutes &amp; Action Items</h2>
+            <p class="text-xs text-slate-500">Record review meeting minutes, attendees, key discussions, and follow-up decisions.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="meetingMinutesCountBadge" class="rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-indigo-800">0 meetings</span>
+            <button type="button" id="exportMeetingMinutesCsvBtn" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+              <i data-lucide="download" class="h-3.5 w-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <form id="meetingMinutesForm" class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label for="mmTitle" class="block text-[11px] font-semibold text-slate-700 mb-1">Meeting Title *</label>
+              <input id="mmTitle" type="text" required placeholder="e.g. Weekly mSupply Hub Review" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+            <div>
+              <label for="mmDate" class="block text-[11px] font-semibold text-slate-700 mb-1">Date *</label>
+              <input id="mmDate" type="date" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+            <div>
+              <label for="mmScope" class="block text-[11px] font-semibold text-slate-700 mb-1">District / Scope</label>
+              <input id="mmScope" type="text" placeholder="e.g. National (All Districts)" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+            <div>
+              <label for="mmAttendees" class="block text-[11px] font-semibold text-slate-700 mb-1">Attendees</label>
+              <input id="mmAttendees" type="text" placeholder="e.g. MoHS Hub, District Pharmacists, Partners" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="mmNotes" class="block text-[11px] font-semibold text-slate-700 mb-1">Minutes / Key Discussions *</label>
+              <textarea id="mmNotes" rows="3" required placeholder="Summarize key points discussed during the meeting..." class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"></textarea>
+            </div>
+            <div>
+              <label for="mmActions" class="block text-[11px] font-semibold text-slate-700 mb-1">Action Items &amp; Decisions</label>
+              <textarea id="mmActions" rows="3" placeholder="List agreed action items, owners, and deadlines..." class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"></textarea>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 active:scale-95 transition">
+              <i data-lucide="file-text" class="h-4 w-4"></i>
+              <span>Save Meeting Minutes</span>
+            </button>
+          </div>
+        </form>
+
+        <div id="meetingMinutesList" class="space-y-2.5 max-h-96 overflow-y-auto"></div>
       </div>
     </section>
 
@@ -2144,34 +2271,58 @@
         </div>
       </div>
 
-      <!-- Automatic Email Alert Settings (Supervisor Only) -->
+      <!-- Automatic Email & SMS Alert Settings (Supervisor Only) -->
       <div id="autoEmailSettingsCard" class="hidden rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Automatic Background Email Alerts</h2>
-            <p class="text-xs text-slate-500">Configure recipients for automatic daily emails when a tablet data bundle is &le; 5 days from expiring or facilities go inactive</p>
+            <h2 class="text-base font-bold text-slate-900">Automatic Email &amp; SMS Alert Settings</h2>
+            <p class="text-xs text-slate-500">Configure Email and SMS recipients for daily alerts when a partner data bundle is &le; 5 days from expiring or facilities go inactive</p>
           </div>
           <span class="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-1 text-[11px] font-bold text-teal-800">Supervisor Only</span>
         </div>
-        <form id="autoEmailForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-          <div class="sm:col-span-2">
-            <label for="autoEmailRecipients" class="block text-[11px] font-semibold text-slate-700 mb-1">Recipient Emails (comma-separated)</label>
-            <input id="autoEmailRecipients" type="text" placeholder="e.g. supervisor@mohs.gov.sl, pharmacist@mohs.gov.sl" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
+        <form id="autoEmailForm" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="sm:col-span-2">
+              <label for="autoEmailRecipients" class="block text-[11px] font-semibold text-slate-700 mb-1">Email Recipients (comma-separated)</label>
+              <input id="autoEmailRecipients" type="text" placeholder="e.g. supervisor@mohs.gov.sl, pharmacist@mohs.gov.sl" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label for="autoEmailBundleDays" class="block text-[11px] font-semibold text-slate-700 mb-1">Bundle Warning (days before)</label>
+              <input id="autoEmailBundleDays" type="number" min="1" max="30" value="5" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label for="autoEmailSilentWeeks" class="block text-[11px] font-semibold text-slate-700 mb-1">No-Sync Alert (weeks)</label>
+              <input id="autoEmailSilentWeeks" type="number" min="1" max="12" value="2" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
+            </div>
+            <div class="flex items-end">
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2 cursor-pointer">
+                <input id="autoEmailEnabled" type="checkbox" checked class="h-4 w-4 accent-teal-600 rounded" />
+                <span>Email Enabled</span>
+              </label>
+            </div>
           </div>
-          <div>
-            <label for="autoEmailBundleDays" class="block text-[11px] font-semibold text-slate-700 mb-1">Bundle Warning (days before)</label>
-            <input id="autoEmailBundleDays" type="number" min="1" max="30" value="5" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
-          </div>
-          <div>
-            <label for="autoEmailSilentWeeks" class="block text-[11px] font-semibold text-slate-700 mb-1">No-Sync Alert (weeks)</label>
-            <input id="autoEmailSilentWeeks" type="number" min="1" max="12" value="2" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
-          </div>
-          <div class="flex items-end gap-2">
-            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2 cursor-pointer">
-              <input id="autoEmailEnabled" type="checkbox" checked class="h-4 w-4 accent-teal-600 rounded" />
-              <span>Enabled</span>
-            </label>
-            <button type="submit" class="ml-auto rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700">Save</button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 border-t border-slate-100 pt-3">
+            <div class="sm:col-span-2">
+              <label for="autoSmsRecipients" class="block text-[11px] font-semibold text-slate-700 mb-1">SMS Phone Numbers (comma-separated, with +232)</label>
+              <input id="autoSmsRecipients" type="text" placeholder="e.g. +23276123456, +23299284450" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label for="autoSmsGateway" class="block text-[11px] font-semibold text-slate-700 mb-1">SMS Delivery Mode</label>
+              <select id="autoSmsGateway" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900">
+                <option value="device_sms">Device SMS App + Edge Function</option>
+                <option value="edge_only">Supabase Edge Function (Twilio / AT)</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2 cursor-pointer">
+                <input id="autoSmsEnabled" type="checkbox" checked class="h-4 w-4 accent-teal-600 rounded" />
+                <span>SMS Enabled</span>
+              </label>
+            </div>
+            <div class="flex items-end justify-end gap-2">
+              <button type="button" id="sendSmsAlertNowBtn" class="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100">Send SMS Now</button>
+              <button type="submit" class="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700">Save</button>
+            </div>
           </div>
         </form>
       </div>
@@ -4034,6 +4185,46 @@ function getActivePeriodSummary(filtered) {
           metrics: [
             { value: 'avgMdm', label: 'Avg Weekly MDM Days (/7d)' },
             { value: 'mdmDaysSum', label: 'Total MDM Days' }
+          ]
+        };
+      }
+
+      if (rType === 'hub_queries') {
+        const ops = loadHubOps();
+        const facDistMap = new Map();
+        for (const r of state.records) {
+          if (r.Facility_Name && r.District && !facDistMap.has(r.Facility_Name)) facDistMap.set(r.Facility_Name, r.District);
+        }
+        const fDistricts = state.reportFilters.districts || [];
+        const fType = state.reportFilters.periodType || 'relative';
+        const fStart = state.reportFilters.startDate || '';
+        const fEnd = state.reportFilters.endDate || '';
+        const fSpec = state.reportFilters.specificDate || '';
+        const queries = (ops.supportQueries || []).filter(q => {
+          const dist = facDistMap.get(q.facility) || 'Unassigned';
+          if (fDistricts.length && !fDistricts.includes(dist)) return false;
+          if (fType === 'fixed' && fStart && q.date && q.date < fStart) return false;
+          if (fType === 'fixed' && fEnd && q.date && q.date > fEnd) return false;
+          if (fType === 'day' && fSpec && q.date !== fSpec) return false;
+          return true;
+        }).map(q => ({
+          date: q.date || '',
+          facility: q.facility || '',
+          district: facDistMap.get(q.facility) || 'Unassigned',
+          category: q.category || 'Other',
+          status: q.status || 'Open',
+          details: q.details || '',
+          name: `${q.facility || 'Unknown'} (${q.category || 'Query'})`,
+          count: 1
+        })).sort((a, b) => b.date.localeCompare(a.date));
+
+        return {
+          title: `Hub Operations Support & System Queries Report — ${periodStr}`,
+          headers: ['Query Date', 'Facility', 'District', 'Issue Category', 'Status', 'Details / Resolution'],
+          rows: queries.map(q => [q.date, q.facility, q.district, q.category, q.status, q.details]),
+          rawObjects: queries,
+          metrics: [
+            { value: 'count', label: 'Query Count' }
           ]
         };
       }
@@ -6309,6 +6500,12 @@ function getFilteredRecords(ignoreWeek = false) {
       supportQueriesThisWeek: 6,
       securityAlerts: [],
       supportQueries: [],
+      partnerBundles: [
+        { id: 1, partner: 'UNICEF', districts: 'Bo, Moyamba, Pujehun, Bonthe', plan: '10 GB / Month', expiryDate: '2026-12-18', contact: 'District ICT Focal' },
+        { id: 2, partner: 'Global Fund / NACP', districts: 'Western Area Urban, Western Area Rural', plan: 'Unlimited Monthly', expiryDate: '2026-12-25', contact: 'HIV/TB Program Lead' },
+        { id: 3, partner: 'Partners In Health (PIH)', districts: 'Kono', plan: '15 GB / Month', expiryDate: '2026-12-16', contact: 'Kono Supply Officer' }
+      ],
+      meetingMinutes: [],
       followups: [
         { id: 1, date: '2026-06-18', facility: 'Bo Government Hospital', method: 'Phone Call', airtime: 'With Airtime Allowance', status: 'Resolved', outcome: 'Called dispenser; resolved sync issue and confirmed 2 internal orders.', by: 'National Supervisor' },
         { id: 2, date: '2026-06-20', facility: 'Makeni Government Hospital', method: 'Phone Call', airtime: 'With Airtime Allowance', status: 'Resolved', outcome: 'Phone follow-up completed; pharmacy resumed daily mSupply logging.', by: 'National Supervisor' },
@@ -6327,6 +6524,8 @@ function getFilteredRecords(ignoreWeek = false) {
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed.securityAlerts)) parsed.securityAlerts = [];
         if (!Array.isArray(parsed.supportQueries)) parsed.supportQueries = [];
+        if (!Array.isArray(parsed.partnerBundles)) parsed.partnerBundles = structuredClone(DEFAULT_HUB_OPS.partnerBundles);
+        if (!Array.isArray(parsed.meetingMinutes)) parsed.meetingMinutes = [];
         return parsed;
       } catch (e) {
         return structuredClone(DEFAULT_HUB_OPS);
@@ -6486,6 +6685,113 @@ function getFilteredRecords(ignoreWeek = false) {
         });
       });
       renderSecurityAndQueries(ops);
+
+      // Render Partner Data Bundle Subscriptions
+      const pbTbody = document.getElementById('partnerBundleTableBody');
+      const pbBadge = document.getElementById('partnerBundleAlertBadge');
+      if (pbTbody) {
+        const bundles = [...(ops.partnerBundles || [])].sort((a, b) => (a.expiryDate || '9999').localeCompare(b.expiryDate || '9999'));
+        const todayMs = new Date().setHours(0,0,0,0);
+        const warnDays = Math.max(1, Number(loadAlertCfg().warnDays) || 5);
+        let expiringCnt = 0;
+        const isSup = getSavedSession()?.role === 'Supervisor';
+        pbTbody.innerHTML = bundles.length ? bundles.map(b => {
+          const diffDays = b.expiryDate ? Math.ceil((new Date(b.expiryDate + 'T00:00:00') - todayMs) / 86400000) : 999;
+          let badge = '<span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Active</span>';
+          if (diffDays < 0) {
+            expiringCnt++;
+            badge = `<span class="rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700">Expired (${Math.abs(diffDays)}d ago)</span>`;
+          } else if (diffDays <= warnDays) {
+            expiringCnt++;
+            badge = `<span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">Expiring (${diffDays}d left)</span>`;
+          } else if (diffDays < 999) {
+            badge = `<span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Active (${diffDays}d left)</span>`;
+          }
+          const actHtml = isSup
+            ? `<button type="button" data-pb-renew="${b.id}" class="rounded bg-teal-50 px-2 py-1 text-[10px] font-bold text-teal-800 hover:bg-teal-100 mr-1">+30d</button><button type="button" data-pb-del="${b.id}" class="rounded bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>`
+            : '<span class="text-[10px] text-slate-400">View only</span>';
+          return `<tr class="hover:bg-slate-50/70">
+            <td class="px-3 py-2 font-bold text-slate-900">${b.partner || ''}</td>
+            <td class="px-3 py-2 text-slate-700">${b.districts || ''}</td>
+            <td class="px-3 py-2 text-slate-600">${b.plan || '—'}</td>
+            <td class="px-3 py-2 font-mono text-[11px] text-slate-700">${b.expiryDate || '—'}</td>
+            <td class="px-3 py-2">${badge}</td>
+            <td class="px-3 py-2 text-slate-600">${b.contact || '—'}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap">${actHtml}</td>
+          </tr>`;
+        }).join('') : '<tr><td colspan="7" class="px-3 py-4 text-center text-xs text-slate-400">No partner data bundles added yet.</td></tr>';
+        if (pbBadge) {
+          pbBadge.textContent = `${expiringCnt} expiring / expired`;
+          pbBadge.className = expiringCnt > 0
+            ? 'rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-700'
+            : 'rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-700';
+        }
+        const pbForm = document.getElementById('partnerBundleForm');
+        if (pbForm) pbForm.classList.toggle('hidden', !isSup);
+        pbTbody.querySelectorAll('[data-pb-renew]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.pbRenew);
+            const cur = loadHubOps();
+            const item = (cur.partnerBundles || []).find(x => x.id === id);
+            if (!item) return;
+            const base = item.expiryDate ? new Date(item.expiryDate + 'T00:00:00') : new Date();
+            base.setDate(base.getDate() + 30);
+            item.expiryDate = base.toISOString().slice(0, 10);
+            saveHubOps(cur);
+            renderHubOps();
+            logUserActivity('Renewed Partner Bundle', `${item.partner} (${item.districts}) -> ${item.expiryDate}`);
+            showToast(`Extended ${item.partner} bundle to ${item.expiryDate}.`);
+          });
+        });
+        pbTbody.querySelectorAll('[data-pb-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.pbDel);
+            const cur = loadHubOps();
+            cur.partnerBundles = (cur.partnerBundles || []).filter(x => x.id !== id);
+            saveHubOps(cur);
+            renderHubOps();
+            showToast('Removed partner bundle record.');
+          });
+        });
+      }
+
+      // Render Meeting Minutes
+      const mmList = document.getElementById('meetingMinutesList');
+      const mmBadge = document.getElementById('meetingMinutesCountBadge');
+      if (mmList) {
+        const mins = [...(ops.meetingMinutes || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        if (mmBadge) mmBadge.textContent = `${mins.length} meeting${mins.length === 1 ? '' : 's'}`;
+        const isSup = getSavedSession()?.role === 'Supervisor';
+        mmList.innerHTML = mins.length ? mins.map(m => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-xs text-slate-900">${m.title || 'Review Meeting'}</span>
+                <span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">${m.date || ''}</span>
+                ${m.scope ? `<span class="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600">${m.scope}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500">By ${m.by || 'Hub Team'}</span>
+                ${isSup ? `<button type="button" data-mm-del="${m.id}" class="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>` : ''}
+              </div>
+            </div>
+            ${m.attendees ? `<p class="text-[11px] text-slate-600"><strong>Attendees:</strong> ${m.attendees}</p>` : ''}
+            <p class="text-xs text-slate-800 whitespace-pre-line"><strong>Minutes:</strong> ${m.notes || ''}</p>
+            ${m.actions ? `<p class="text-xs text-teal-900 bg-teal-50/70 border border-teal-100 rounded-lg px-2.5 py-1.5 whitespace-pre-line"><strong>Action Items:</strong> ${m.actions}</p>` : ''}
+          </div>
+        `).join('') : '<p class="text-xs text-slate-400 text-center py-4">No meeting minutes recorded yet. Use the form above to log your first review meeting.</p>';
+        mmList.querySelectorAll('[data-mm-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.mmDel);
+            const cur = loadHubOps();
+            cur.meetingMinutes = (cur.meetingMinutes || []).filter(x => x.id !== id);
+            saveHubOps(cur);
+            renderHubOps();
+            showToast('Deleted meeting minutes.');
+          });
+        });
+      }
+      lucide.createIcons();
     }
 
     function renderSecurityAndQueries(ops) {
@@ -7046,12 +7352,72 @@ function getFilteredRecords(ignoreWeek = false) {
         showToast(`Added local user ${displayName} (${role}).`);
       });
 
+      const ALERT_CFG_KEY = 'msupply_alert_settings_v1';
+      function loadAlertCfg() {
+        try {
+          const raw = localStorage.getItem(ALERT_CFG_KEY);
+          return raw ? JSON.parse(raw) : { recipients: '', smsRecipients: '', warnDays: 5, silentWeeks: 2, enabled: true, smsEnabled: true, smsGateway: 'device_sms' };
+        } catch (e) {
+          return { recipients: '', smsRecipients: '', warnDays: 5, silentWeeks: 2, enabled: true, smsEnabled: true, smsGateway: 'device_sms' };
+        }
+      }
+      function populateAlertCfgForm() {
+        const cfg = loadAlertCfg();
+        if (document.getElementById('autoEmailRecipients') && !document.getElementById('autoEmailRecipients').value) {
+          document.getElementById('autoEmailRecipients').value = cfg.recipients || '';
+        }
+        if (document.getElementById('autoSmsRecipients')) document.getElementById('autoSmsRecipients').value = cfg.smsRecipients || '';
+        if (document.getElementById('autoEmailBundleDays')) document.getElementById('autoEmailBundleDays').value = cfg.warnDays || 5;
+        if (document.getElementById('autoEmailSilentWeeks')) document.getElementById('autoEmailSilentWeeks').value = cfg.silentWeeks || 2;
+        if (document.getElementById('autoEmailEnabled')) document.getElementById('autoEmailEnabled').checked = cfg.enabled !== false;
+        if (document.getElementById('autoSmsEnabled')) document.getElementById('autoSmsEnabled').checked = cfg.smsEnabled !== false;
+        if (document.getElementById('autoSmsGateway')) document.getElementById('autoSmsGateway').value = cfg.smsGateway || 'device_sms';
+      }
+      populateAlertCfgForm();
+
+      async function dispatchSmsAlert(customMsg = '') {
+        const cfg = loadAlertCfg();
+        const phones = (document.getElementById('autoSmsRecipients')?.value || cfg.smsRecipients || '').trim();
+        const warnDays = Math.max(1, Number(document.getElementById('autoEmailBundleDays')?.value || cfg.warnDays) || 5);
+        const ops = loadHubOps();
+        const todayMs = new Date().setHours(0,0,0,0);
+        const expiring = (ops.partnerBundles || []).filter(b => {
+          if (!b.expiryDate) return false;
+          const diff = Math.ceil((new Date(b.expiryDate + 'T00:00:00') - todayMs) / 86400000);
+          return diff <= warnDays;
+        });
+        const silentCount = (ops.supportQueries || []).filter(q => q.status !== 'Completed').length;
+        const msg = customMsg || `Open mSupply Alert: ${expiring.length} partner data bundle(s) expiring/expired (${expiring.map(b => `${b.partner} [${b.districts}] exp ${b.expiryDate}`).join('; ') || 'none'}); ${silentCount} open support quer${silentCount === 1 ? 'y' : 'ies'}.`;
+        if (sbActive && sbClient && cfg.smsEnabled !== false) {
+          try {
+            await sbClient.functions.invoke('send-alerts', { body: { channels: ['email', 'sms'], sms_recipients: phones, message: msg } });
+          } catch (e) {}
+        }
+        copyText(msg, 'SMS alert text copied to clipboard.');
+        if (phones) {
+          const firstNums = phones.split(',').map(s => s.trim()).filter(Boolean).join(',');
+          window.open(`sms:${encodeURIComponent(firstNums)}?body=${encodeURIComponent(msg)}`, '_blank');
+        } else {
+          showToast('SMS alert copied! Add phone numbers in Settings -> Automatic Email & SMS Alerts to pre-fill recipients.');
+        }
+        await logUserActivity('Dispatched SMS Alert', msg.slice(0, 140));
+      }
+
+      document.getElementById('sendSmsAlertNowBtn')?.addEventListener('click', () => dispatchSmsAlert());
+      document.getElementById('sendBundleSmsAlertBtn')?.addEventListener('click', () => dispatchSmsAlert());
+
       document.getElementById('autoEmailForm').addEventListener('submit', async e => {
         e.preventDefault();
         const recipients = document.getElementById('autoEmailRecipients').value.trim();
+        const smsRecipients = (document.getElementById('autoSmsRecipients')?.value || '').trim();
         const warnDays = Math.max(1, Number(document.getElementById('autoEmailBundleDays').value) || 5);
         const silentWeeks = Math.max(1, Number(document.getElementById('autoEmailSilentWeeks').value) || 2);
         const enabled = document.getElementById('autoEmailEnabled').checked;
+        const smsEnabled = document.getElementById('autoSmsEnabled')?.checked !== false;
+        const smsGateway = document.getElementById('autoSmsGateway')?.value || 'device_sms';
+        try {
+          localStorage.setItem(ALERT_CFG_KEY, JSON.stringify({ recipients, smsRecipients, warnDays, silentWeeks, enabled, smsEnabled, smsGateway }));
+        } catch (err) {}
         if (sbActive && sbClient) {
           const { error } = await sbClient.from('alert_settings').upsert({
             id: 1,
@@ -7060,10 +7426,10 @@ function getFilteredRecords(ignoreWeek = false) {
             silent_weeks_threshold: silentWeeks,
             auto_email_enabled: enabled
           }, { onConflict: 'id' });
-          if (error) { showToast('Save failed: ' + error.message); return; }
+          if (error) { showToast('Saved locally (Supabase note: ' + error.message + ')'); return; }
         }
-        await logUserActivity('Updated Alert Settings', `Auto-email: ${enabled ? 'ON' : 'OFF'} (${warnDays}d bundle, ${silentWeeks}w no-sync) -> ${recipients || 'none'}`);
-        showToast('Saved automatic email alert settings.');
+        await logUserActivity('Updated Alert Settings', `Email: ${enabled ? 'ON' : 'OFF'} -> ${recipients || 'none'} | SMS: ${smsEnabled ? 'ON' : 'OFF'} -> ${smsRecipients || 'none'}`);
+        showToast('Saved Email & SMS alert settings.');
       });
 
       document.getElementById('supabaseConfigForm').addEventListener('submit', async e => {
@@ -7215,6 +7581,75 @@ function getFilteredRecords(ignoreWeek = false) {
         renderHubOps();
         logUserActivity(status === 'Completed' ? 'Completed Support Query' : 'Logged Support Query', `${document.getElementById('sqFacility').value}: ${document.getElementById('sqCategory').value}`);
         showToast(status === 'Completed' ? 'Support query logged and locked.' : 'Support query logged.');
+      });
+
+      document.getElementById('partnerBundleForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const user = getSavedSession();
+        if (!user || user.role !== 'Supervisor') { showToast('Only Supervisors can add partner bundles.'); return; }
+        const cur = loadHubOps();
+        const entry = {
+          id: Date.now(),
+          partner: document.getElementById('pbPartner').value.trim(),
+          districts: document.getElementById('pbDistricts').value.trim(),
+          plan: document.getElementById('pbPlan').value.trim(),
+          expiryDate: document.getElementById('pbExpiryDate').value,
+          contact: document.getElementById('pbContact').value.trim()
+        };
+        cur.partnerBundles = cur.partnerBundles || [];
+        cur.partnerBundles.unshift(entry);
+        saveHubOps(cur);
+        e.target.reset();
+        renderHubOps();
+        logUserActivity('Added Partner Data Bundle', `${entry.partner} (${entry.districts}) exp ${entry.expiryDate}`);
+        showToast(`Saved ${entry.partner} data bundle (${entry.expiryDate}).`);
+      });
+
+      document.getElementById('exportPartnerBundlesCsvBtn')?.addEventListener('click', () => {
+        const bundles = loadHubOps().partnerBundles || [];
+        const rows = [['Partner', 'Supported Districts', 'Plan', 'Expiry Date', 'Focal Contact']];
+        for (const b of bundles) rows.push([b.partner || '', b.districts || '', b.plan || '', b.expiryDate || '', b.contact || '']);
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'partner_data_bundles.csv';
+        a.click();
+      });
+
+      document.getElementById('meetingMinutesForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const user = getSavedSession();
+        const cur = loadHubOps();
+        const entry = {
+          id: Date.now(),
+          title: document.getElementById('mmTitle').value.trim(),
+          date: document.getElementById('mmDate').value,
+          scope: document.getElementById('mmScope').value.trim(),
+          attendees: document.getElementById('mmAttendees').value.trim(),
+          notes: document.getElementById('mmNotes').value.trim(),
+          actions: document.getElementById('mmActions').value.trim(),
+          by: user?.displayName || 'Hub Team'
+        };
+        cur.meetingMinutes = cur.meetingMinutes || [];
+        cur.meetingMinutes.unshift(entry);
+        saveHubOps(cur);
+        e.target.reset();
+        renderHubOps();
+        logUserActivity('Logged Meeting Minutes', `${entry.title} (${entry.date})`);
+        showToast('Saved meeting minutes.');
+      });
+
+      document.getElementById('exportMeetingMinutesCsvBtn')?.addEventListener('click', () => {
+        const mins = loadHubOps().meetingMinutes || [];
+        const rows = [['Title', 'Date', 'District/Scope', 'Attendees', 'Minutes', 'Action Items', 'Recorded By']];
+        for (const m of mins) rows.push([m.title || '', m.date || '', m.scope || '', m.attendees || '', m.notes || '', m.actions || '', m.by || '']);
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'hub_meeting_minutes.csv';
+        a.click();
       });
       ['hubNextMeetingDate', 'hubNextMeetingNote', 'hubNextBundleDate', 'hubBundleStatus'].forEach(id => {
         document.getElementById(id).addEventListener('change', () => {
