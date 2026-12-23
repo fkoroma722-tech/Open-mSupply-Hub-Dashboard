@@ -3469,8 +3469,71 @@
     const HUB_TABLES = {
       followups: { table: 'hub_followups', toRow: x => ({ log_date: x.date || '', facility: x.facility || '', method: x.method || '', airtime: x.airtime || '', status: x.status || 'Open', outcome: x.outcome || '', created_by: x.by || null }) },
       securityAlerts: { table: 'hub_security_alerts', toRow: x => ({ alert_date: x.date || '', facility: x.facility || '', event_type: x.eventType || '', status: x.status || 'Open', notes: x.notes || '' }) },
-      supportQueries: { table: 'hub_support_queries', toRow: x => ({ query_date: x.date || '', facility: x.facility || '', category: x.category || '', status: x.status || 'Open', details: x.details || '' }) }
+      supportQueries: { table: 'hub_support_queries', toRow: x => ({ query_date: x.date || '', facility: x.facility || '', category: x.category || '', status: x.status || 'Open', details: x.details || '' }) },
+      meetingMinutes: { table: 'hub_meeting_minutes', toRow: x => ({ meeting_date: x.date || '', title: x.title || '', scope: x.scope || '', attendees: x.attendees || '', notes: x.notes || '', actions: x.actions || '', created_by: x.by || null }) },
+      partnerBundles: { table: 'hub_partner_bundles', toRow: x => ({ partner: x.partner || '', districts: x.districts || '', plan: x.plan || '', expiry_date: x.expiryDate || '', contact: x.contact || '' }) }
     };
+    let myUserId = null;
+
+    async function refreshMyUserId() {
+      try { myUserId = (await sbClient.auth.getSession()).data.session?.user?.id || null; } catch (e) { myUserId = null; }
+    }
+
+    // The database enforces this too; here it only decides which buttons to show
+    function canChangeEntry(key, entry) {
+      if (!sbActive) return true;
+      if (getSavedSession()?.role === 'Supervisor') return true;
+      if (key === 'partnerBundles') return false;
+      return entry.pending === 'add' || Boolean(myUserId && entry.ownerId === myUserId);
+    }
+
+    function escHtml(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function fmtStamp(iso) {
+      const d = new Date(iso);
+      if (!iso || isNaN(d)) return '';
+      return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    // "Added by ... on ..." and, once done, "Completed by ... on ..."
+    function stampLine(x, doneWord = 'Completed') {
+      if (x.pending === 'add') return '<p class="text-[10px] text-slate-500">Not yet saved to the database</p>';
+      const when = v => (v ? ` on ${fmtStamp(v)}` : '');
+      let text = `Added by ${x.createdBy || x.by || 'unknown'}${when(x.createdAt)}`;
+      if (x.completedAt) text += ` | ${doneWord} by ${x.completedBy || 'unknown'}${when(x.completedAt)}`;
+      return `<p class="text-[10px] text-slate-500">${escHtml(text)}</p>`;
+    }
+
+    function entryMeta(row) {
+      return { createdBy: row.created_by, createdAt: row.created_at, completedBy: row.completed_by, completedAt: row.completed_at };
+    }
+
+    function applyHubPermissions() {
+      const ops = loadHubOps();
+      const buttons = { 'toggle-fu': 'followups', 'del-fu': 'followups', 'done-sec': 'securityAlerts', 'edit-sec': 'securityAlerts', 'done-sq': 'supportQueries', 'edit-sq': 'supportQueries', 'mm-del': 'meetingMinutes', 'pb-renew': 'partnerBundles', 'pb-del': 'partnerBundles' };
+      for (const [attr, key] of Object.entries(buttons)) {
+        document.querySelectorAll(`[data-${attr}]`).forEach(btn => {
+          const entry = (ops[key] || []).find(x => x.id === Number(btn.getAttribute(`data-${attr}`)));
+          if (entry) btn.classList.toggle('hidden', !canChangeEntry(key, entry));
+        });
+      }
+    }
+
+    async function deleteHubEntry(key, id, label) {
+      const entry = (loadHubOps()[key] || []).find(x => x.id === id);
+      if (!entry) return;
+      if (sbActive && sbClient && entry.pending !== 'add') {
+        const { data, error } = await sbClient.from(HUB_TABLES[key].table).delete().eq('id', id).select('id');
+        if (error || !data || !data.length) { showToast(`Delete failed: ${error ? error.message : 'not permitted, or already removed'}`); return; }
+      }
+      const cur = loadHubOps();
+      cur[key] = cur[key].filter(x => x.id !== id);
+      saveHubOps(cur, false);
+      renderHubOps();
+      showToast(label);
+    }
     let hubPushChain = Promise.resolve();
 
     function markHubChanged(entry) {
@@ -3485,6 +3548,7 @@
 
     async function doPushHubChanges() {
       if (!sbActive || !sbClient || !navigator.onLine) return;
+      await refreshMyUserId();
       let failure = '';
       let changed = false;
       for (const [key, cfg] of Object.entries(HUB_TABLES)) {
@@ -3492,8 +3556,8 @@
         for (const item of waiting) {
           const row = cfg.toRow(item);
           const query = item.pending === 'add'
-            ? sbClient.from(cfg.table).insert(row).select('id')
-            : sbClient.from(cfg.table).update(row).eq('id', item.id).select('id');
+            ? sbClient.from(cfg.table).insert(row).select()
+            : sbClient.from(cfg.table).update(row).eq('id', item.id).select();
           const { data, error } = await query;
           if (error) { failure = error.message; continue; }
           const cur = loadHubOps();
@@ -3505,6 +3569,8 @@
           } else {
             const editedMeanwhile = JSON.stringify(cfg.toRow(target)) !== JSON.stringify(row);
             target.id = data[0].id;
+            if (data[0].owner_id) target.ownerId = data[0].owner_id;
+            Object.assign(target, entryMeta(data[0]));
             if (editedMeanwhile) target.pending = 'update'; else delete target.pending;
           }
           changed = true;
@@ -3540,12 +3606,14 @@
           recData = rawRecs.filter(r => keepWeeks.has(r.week_label));
         }
 
-        const [profData, setRes, fuRes, secRes, sqRes] = await Promise.all([
+        const [profData, setRes, fuRes, secRes, sqRes, mmRes, pbRes] = await Promise.all([
           fetchPaginatedTable('facility_profiles', 'profile_key', 10000),
           sbClient.from('hub_operations_settings').select('*').eq('id', 1).maybeSingle(),
           sbClient.from('hub_followups').select('*').order('id', { ascending: false }).limit(1000),
           sbClient.from('hub_security_alerts').select('*').order('id', { ascending: false }).limit(1000),
-          sbClient.from('hub_support_queries').select('*').order('id', { ascending: false }).limit(1000)
+          sbClient.from('hub_support_queries').select('*').order('id', { ascending: false }).limit(1000),
+          sbClient.from('hub_meeting_minutes').select('*').order('id', { ascending: false }).limit(1000),
+          sbClient.from('hub_partner_bundles').select('*').order('id', { ascending: false }).limit(1000)
         ]);
 
         if (recData.length > 0) {
@@ -3578,7 +3646,7 @@
         if (!fuRes.error && fuRes.data) {
           const unsaved = (curOps.followups || []).filter(x => x.pending);
           const cloud = fuRes.data.map(x => ({
-            id: x.id, date: x.log_date, facility: x.facility, method: x.method,
+            id: x.id, ownerId: x.owner_id, ...entryMeta(x), date: x.log_date, facility: x.facility, method: x.method,
             airtime: x.airtime, status: x.status, outcome: x.outcome, by: x.created_by
           }));
           curOps.followups = unsaved.concat(cloud.filter(c => !unsaved.some(u => u.pending === 'update' && u.id === c.id)));
@@ -3586,7 +3654,7 @@
         if (!secRes.error && secRes.data) {
           const unsaved = (curOps.securityAlerts || []).filter(x => x.pending);
           const cloud = secRes.data.map(x => ({
-            id: x.id, date: x.alert_date, facility: x.facility, eventType: x.event_type,
+            id: x.id, ownerId: x.owner_id, ...entryMeta(x), date: x.alert_date, facility: x.facility, eventType: x.event_type,
             status: x.status, notes: x.notes
           }));
           curOps.securityAlerts = unsaved.concat(cloud.filter(c => !unsaved.some(u => u.pending === 'update' && u.id === c.id)));
@@ -3594,10 +3662,19 @@
         if (!sqRes.error && sqRes.data) {
           const unsaved = (curOps.supportQueries || []).filter(x => x.pending);
           const cloud = sqRes.data.map(x => ({
-            id: x.id, date: x.query_date, facility: x.facility, category: x.category,
+            id: x.id, ownerId: x.owner_id, ...entryMeta(x), date: x.query_date, facility: x.facility, category: x.category,
             status: x.status, details: x.details
           }));
           curOps.supportQueries = unsaved.concat(cloud.filter(c => !unsaved.some(u => u.pending === 'update' && u.id === c.id)));
+        }
+        const maps = {
+          meetingMinutes: [mmRes, x => ({ id: x.id, ownerId: x.owner_id, ...entryMeta(x), date: x.meeting_date, title: x.title, scope: x.scope, attendees: x.attendees, notes: x.notes, actions: x.actions, by: x.created_by })],
+          partnerBundles: [pbRes, x => ({ id: x.id, ownerId: x.owner_id, ...entryMeta(x), partner: x.partner, districts: x.districts, plan: x.plan, expiryDate: x.expiry_date, contact: x.contact })]
+        };
+        for (const [key, [res, toApp]] of Object.entries(maps)) {
+          if (res.error || !res.data) continue;
+          const unsaved = (curOps[key] || []).filter(x => x.pending);
+          curOps[key] = unsaved.concat(res.data.map(toApp).filter(c => !unsaved.some(u => u.pending === 'update' && u.id === c.id)));
         }
         saveHubOps(curOps, false);
         populateFilterDropdowns();
@@ -6804,11 +6881,7 @@ function getFilteredRecords(ignoreWeek = false) {
       supportQueriesThisWeek: 6,
       securityAlerts: [],
       supportQueries: [],
-      partnerBundles: [
-        { id: 1, partner: 'UNICEF', districts: 'Bo, Moyamba, Pujehun, Bonthe', plan: '10 GB / Month', expiryDate: '2026-12-18', contact: 'District ICT Focal' },
-        { id: 2, partner: 'Global Fund / NACP', districts: 'Western Area Urban, Western Area Rural', plan: 'Unlimited Monthly', expiryDate: '2026-12-25', contact: 'HIV/TB Program Lead' },
-        { id: 3, partner: 'Partners In Health (PIH)', districts: 'Kono', plan: '15 GB / Month', expiryDate: '2026-12-16', contact: 'Kono Supply Officer' }
-      ],
+      partnerBundles: [],
       meetingMinutes: [],
       followups: []
     };
@@ -6822,7 +6895,8 @@ function getFilteredRecords(ignoreWeek = false) {
         if (!Array.isArray(parsed.supportQueries)) parsed.supportQueries = [];
         // Drop the old built-in samples; keep and upload entries that only ever existed in this browser
         if (Array.isArray(parsed.followups)) parsed.followups = parsed.followups.filter(x => !(x.id <= 7 && x.date < '2026-07-11'));
-        for (const list of [parsed.followups, parsed.securityAlerts]) {
+        if (Array.isArray(parsed.partnerBundles)) parsed.partnerBundles = parsed.partnerBundles.filter(x => x.id > 3 || x.ownerId);
+        for (const list of [parsed.followups, parsed.securityAlerts, parsed.meetingMinutes, parsed.partnerBundles]) {
           (list || []).forEach(x => { if (x.id > 1e12 && !x.pending && !x.synced) x.pending = 'add'; });
         }
         if (!Array.isArray(parsed.partnerBundles)) parsed.partnerBundles = structuredClone(DEFAULT_HUB_OPS.partnerBundles);
@@ -6849,6 +6923,11 @@ function getFilteredRecords(ignoreWeek = false) {
     }
 
     function renderHubOps() {
+      drawHubOps();
+      applyHubPermissions();
+    }
+
+    function drawHubOps() {
       const ops = loadHubOps();
       document.getElementById('hubNextMeetingDate').value = ops.nextReviewMeetingDate || '';
       document.getElementById('hubNextMeetingNote').value = ops.nextReviewMeetingNote || '';
@@ -6953,12 +7032,13 @@ function getFilteredRecords(ignoreWeek = false) {
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${stBadge}">${item.status}</span>
-                <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold ${airBadge}">${item.airtime}</span>
-                <span class="text-xs font-bold text-slate-900">${item.facility}</span>
-                <span class="text-[11px] text-slate-500">&bull; ${item.method} &bull; ${item.date}</span>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${stBadge}">${escHtml(item.status)}</span>
+                <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold ${airBadge}">${escHtml(item.airtime)}</span>
+                <span class="text-xs font-bold text-slate-900">${escHtml(item.facility)}</span>
+                <span class="text-[11px] text-slate-500">&bull; ${escHtml(item.method)} &bull; ${escHtml(item.date)}</span>
               </div>
-              <p class="text-xs text-slate-700">${item.outcome}</p>
+              <p class="text-xs text-slate-700">${escHtml(item.outcome)}</p>
+              ${stampLine(item, 'Resolved')}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-toggle-fu="${item.id}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">${item.status === 'Resolved' ? 'Reopen' : 'Mark Resolved'}</button>
@@ -6978,21 +7058,7 @@ function getFilteredRecords(ignoreWeek = false) {
         });
       });
       listEl.querySelectorAll('[data-del-fu]').forEach(btn => {
-        if (sbActive && getSavedSession()?.role !== 'Supervisor') { btn.classList.add('hidden'); return; }
-        btn.addEventListener('click', async () => {
-          const id = Number(btn.dataset.delFu);
-          const entry = loadHubOps().followups.find(x => x.id === id);
-          if (!entry) return;
-          if (sbActive && sbClient && entry.pending !== 'add') {
-            const { data, error } = await sbClient.from('hub_followups').delete().eq('id', id).select('id');
-            if (error || !data || !data.length) { showToast(`Delete failed: ${error ? error.message : 'not permitted, or already removed'}`); return; }
-          }
-          const cur = loadHubOps();
-          cur.followups = cur.followups.filter(x => x.id !== id);
-          saveHubOps(cur, false);
-          renderHubOps();
-          showToast('Follow-up log entry deleted.');
-        });
+        btn.addEventListener('click', () => deleteHubEntry('followups', Number(btn.dataset.delFu), 'Follow-up log entry deleted.'));
       });
       renderSecurityAndQueries(ops);
 
@@ -7021,12 +7087,12 @@ function getFilteredRecords(ignoreWeek = false) {
             ? `<button type="button" data-pb-renew="${b.id}" class="rounded bg-teal-50 px-2 py-1 text-[10px] font-bold text-teal-800 hover:bg-teal-100 mr-1">+30d</button><button type="button" data-pb-del="${b.id}" class="rounded bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>`
             : '<span class="text-[10px] text-slate-400">View only</span>';
           return `<tr class="hover:bg-slate-50/70">
-            <td class="px-3 py-2 font-bold text-slate-900">${b.partner || ''}</td>
-            <td class="px-3 py-2 text-slate-700">${b.districts || ''}</td>
-            <td class="px-3 py-2 text-slate-600">${b.plan || '—'}</td>
-            <td class="px-3 py-2 font-mono text-[11px] text-slate-700">${b.expiryDate || '—'}</td>
+            <td class="px-3 py-2 font-bold text-slate-900">${escHtml(b.partner)}${stampLine(b)}</td>
+            <td class="px-3 py-2 text-slate-700">${escHtml(b.districts)}</td>
+            <td class="px-3 py-2 text-slate-600">${escHtml(b.plan || '—')}</td>
+            <td class="px-3 py-2 font-mono text-[11px] text-slate-700">${escHtml(b.expiryDate || '—')}</td>
             <td class="px-3 py-2">${badge}</td>
-            <td class="px-3 py-2 text-slate-600">${b.contact || '—'}</td>
+            <td class="px-3 py-2 text-slate-600">${escHtml(b.contact || '—')}</td>
             <td class="px-3 py-2 text-right whitespace-nowrap">${actHtml}</td>
           </tr>`;
         }).join('') : '<tr><td colspan="7" class="px-3 py-4 text-center text-xs text-slate-400">No partner data bundles added yet.</td></tr>';
@@ -7047,6 +7113,7 @@ function getFilteredRecords(ignoreWeek = false) {
             const base = item.expiryDate ? new Date(item.expiryDate + 'T00:00:00') : new Date();
             base.setDate(base.getDate() + 30);
             item.expiryDate = base.toISOString().slice(0, 10);
+            markHubChanged(item);
             saveHubOps(cur);
             renderHubOps();
             logUserActivity('Renewed Partner Bundle', `${item.partner} (${item.districts}) -> ${item.expiryDate}`);
@@ -7054,14 +7121,7 @@ function getFilteredRecords(ignoreWeek = false) {
           });
         });
         pbTbody.querySelectorAll('[data-pb-del]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const id = Number(btn.dataset.pbDel);
-            const cur = loadHubOps();
-            cur.partnerBundles = (cur.partnerBundles || []).filter(x => x.id !== id);
-            saveHubOps(cur);
-            renderHubOps();
-            showToast('Removed partner bundle record.');
-          });
+          btn.addEventListener('click', () => deleteHubEntry('partnerBundles', Number(btn.dataset.pbDel), 'Removed partner bundle record.'));
         });
       }
 
@@ -7076,29 +7136,22 @@ function getFilteredRecords(ignoreWeek = false) {
           <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-bold text-xs text-slate-900">${m.title || 'Review Meeting'}</span>
-                <span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">${m.date || ''}</span>
-                ${m.scope ? `<span class="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600">${m.scope}</span>` : ''}
+                <span class="font-bold text-xs text-slate-900">${escHtml(m.title || 'Review Meeting')}</span>
+                <span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">${escHtml(m.date)}</span>
+                ${m.scope ? `<span class="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600">${escHtml(m.scope)}</span>` : ''}
               </div>
               <div class="flex items-center gap-2">
-                <span class="text-[10px] text-slate-500">By ${m.by || 'Hub Team'}</span>
-                ${isSup ? `<button type="button" data-mm-del="${m.id}" class="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>` : ''}
+                                <button type="button" data-mm-del="${m.id}" class="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>
               </div>
             </div>
-            ${m.attendees ? `<p class="text-[11px] text-slate-600"><strong>Attendees:</strong> ${m.attendees}</p>` : ''}
-            <p class="text-xs text-slate-800 whitespace-pre-line"><strong>Minutes:</strong> ${m.notes || ''}</p>
-            ${m.actions ? `<p class="text-xs text-teal-900 bg-teal-50/70 border border-teal-100 rounded-lg px-2.5 py-1.5 whitespace-pre-line"><strong>Action Items:</strong> ${m.actions}</p>` : ''}
+            ${stampLine(m)}
+              ${m.attendees ? `<p class="text-[11px] text-slate-600"><strong>Attendees:</strong> ${escHtml(m.attendees)}</p>` : ''}
+            <p class="text-xs text-slate-800 whitespace-pre-line"><strong>Minutes:</strong> ${escHtml(m.notes)}</p>
+            ${m.actions ? `<p class="text-xs text-teal-900 bg-teal-50/70 border border-teal-100 rounded-lg px-2.5 py-1.5 whitespace-pre-line"><strong>Action Items:</strong> ${escHtml(m.actions)}</p>` : ''}
           </div>
         `).join('') : '<p class="text-xs text-slate-400 text-center py-4">No meeting minutes recorded yet. Use the form above to log your first review meeting.</p>';
         mmList.querySelectorAll('[data-mm-del]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const id = Number(btn.dataset.mmDel);
-            const cur = loadHubOps();
-            cur.meetingMinutes = (cur.meetingMinutes || []).filter(x => x.id !== id);
-            saveHubOps(cur);
-            renderHubOps();
-            showToast('Deleted meeting minutes.');
-          });
+          btn.addEventListener('click', () => deleteHubEntry('meetingMinutes', Number(btn.dataset.mmDel), 'Deleted meeting minutes.'));
         });
       }
       lucide.createIcons();
@@ -7125,11 +7178,12 @@ function getFilteredRecords(ignoreWeek = false) {
               <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${badge}
-                  <span class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-800">${item.eventType}</span>
-                  <span class="text-xs font-bold text-slate-900">${item.facility}</span>
-                  <span class="text-[11px] text-slate-500">&bull; ${item.date}</span>
+                  <span class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-800">${escHtml(item.eventType)}</span>
+                  <span class="text-xs font-bold text-slate-900">${escHtml(item.facility)}</span>
+                  <span class="text-[11px] text-slate-500">&bull; ${escHtml(item.date)}</span>
                 </div>
-                <p class="text-xs text-slate-700">${item.notes}</p>
+                <p class="text-xs text-slate-700">${escHtml(item.notes)}</p>
+                ${stampLine(item)}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${isLocked
@@ -7200,11 +7254,12 @@ function getFilteredRecords(ignoreWeek = false) {
               <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${badge}
-                  <span class="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-800">${item.category}</span>
-                  <span class="text-xs font-bold text-slate-900">${item.facility}</span>
-                  <span class="text-[11px] text-slate-500">&bull; ${item.date}</span>
+                  <span class="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-800">${escHtml(item.category)}</span>
+                  <span class="text-xs font-bold text-slate-900">${escHtml(item.facility)}</span>
+                  <span class="text-[11px] text-slate-500">&bull; ${escHtml(item.date)}</span>
                 </div>
-                <p class="text-xs text-slate-700">${item.details}</p>
+                <p class="text-xs text-slate-700">${escHtml(item.details)}</p>
+                ${stampLine(item)}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${isLocked
@@ -7912,6 +7967,7 @@ function getFilteredRecords(ignoreWeek = false) {
         const cur = loadHubOps();
         const entry = {
           id: Date.now(),
+          pending: 'add',
           partner: document.getElementById('pbPartner').value.trim(),
           districts: document.getElementById('pbDistricts').value.trim(),
           plan: document.getElementById('pbPlan').value.trim(),
@@ -7945,6 +8001,7 @@ function getFilteredRecords(ignoreWeek = false) {
         const cur = loadHubOps();
         const entry = {
           id: Date.now(),
+          pending: 'add',
           title: document.getElementById('mmTitle').value.trim(),
           date: document.getElementById('mmDate').value,
           scope: document.getElementById('mmScope').value.trim(),
@@ -7964,8 +8021,8 @@ function getFilteredRecords(ignoreWeek = false) {
 
       document.getElementById('exportMeetingMinutesCsvBtn')?.addEventListener('click', () => {
         const mins = loadHubOps().meetingMinutes || [];
-        const rows = [['Title', 'Date', 'District/Scope', 'Attendees', 'Minutes', 'Action Items', 'Recorded By']];
-        for (const m of mins) rows.push([m.title || '', m.date || '', m.scope || '', m.attendees || '', m.notes || '', m.actions || '', m.by || '']);
+        const rows = [['Title', 'Date', 'District/Scope', 'Attendees', 'Minutes', 'Action Items', 'Recorded By', 'Recorded On']];
+        for (const m of mins) rows.push([m.title || '', m.date || '', m.scope || '', m.attendees || '', m.notes || '', m.actions || '', m.createdBy || m.by || '', fmtStamp(m.createdAt)]);
         const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a');
