@@ -9,7 +9,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="mSupply Monitor" />
   <title>Open mSupply Monitor Dashboard — Fulfillment, Stock-Take &amp; Rx Time-Series</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+  // Shows typed or imported text as text, never as page code
+  function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+</script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -3487,10 +3493,6 @@
       return entry.pending === 'add' || Boolean(myUserId && entry.ownerId === myUserId);
     }
 
-    function escHtml(v) {
-      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
     function fmtStamp(iso) {
       const d = new Date(iso);
       if (!iso || isNaN(d)) return '';
@@ -3791,13 +3793,13 @@
               : 'bg-teal-50 text-teal-700 border-teal-200';
         return `
           <tr>
-            <td class="px-3.5 py-2 text-[11px] text-slate-500 whitespace-nowrap">${ts}</td>
+            <td class="px-3.5 py-2 text-[11px] text-slate-500 whitespace-nowrap">${escHtml(ts)}</td>
             <td class="px-3 py-2">
-              <span class="font-bold text-slate-900">${l.display_name}</span>
-              <span class="block text-[10px] text-slate-400">${l.username} &bull; ${l.role}</span>
+              <span class="font-bold text-slate-900">${escHtml(l.display_name)}</span>
+              <span class="block text-[10px] text-slate-400">${escHtml(l.username)} &bull; ${escHtml(l.role)}</span>
             </td>
-            <td class="px-3 py-2"><span class="inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${badgeCls}">${l.action}</span></td>
-            <td class="px-3.5 py-2 text-[11px] text-slate-700">${l.details || '—'}</td>
+            <td class="px-3 py-2"><span class="inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${badgeCls}">${escHtml(l.action)}</span></td>
+            <td class="px-3.5 py-2 text-[11px] text-slate-700">${escHtml(l.details || '—')}</td>
           </tr>
         `;
       }).join('');
@@ -3822,7 +3824,7 @@
       if (sbActive && sbClient) {
         const { data, error } = await sbClient.from('user_profiles').select('*').order('created_at', { ascending: false }).limit(1000);
         if (error) {
-          tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-xs text-rose-600">Could not load Supabase users: ${error.message}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-xs text-rose-600">Could not load Supabase users: ${escHtml(error.message)}</td></tr>`;
           return;
         }
         usersList = (data || []).map(u => ({
@@ -3863,10 +3865,10 @@
             : 'bg-slate-100 text-slate-700 border-slate-200';
         return `
         <tr>
-          <td class="px-3.5 py-2 font-mono text-[11px] font-semibold text-slate-900">${u.username}</td>
-          <td class="px-3 py-2 text-slate-700">${u.display_name}</td>
+          <td class="px-3.5 py-2 font-mono text-[11px] font-semibold text-slate-900">${escHtml(u.username)}</td>
+          <td class="px-3 py-2 text-slate-700">${escHtml(u.display_name)}</td>
           <td class="px-3 py-2">
-            <span class="inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${roleBadge}">${u.role}</span>
+            <span class="inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${roleBadge}">${escHtml(u.role)}</span>
           </td>
           <td class="px-3 py-2">
             <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">Hashed (Auth)</span>
@@ -4196,9 +4198,9 @@
 
       const initProps = getBtnProps();
       wrap.innerHTML = `
-        <button type="button" class="ms-toggle ${initProps.btnCls}" title="${initProps.title}">
+        <button type="button" class="ms-toggle ${initProps.btnCls}" title="${escHtml(initProps.title)}">
           ${initProps.isActive ? '<span class="ms-dot h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600"></span>' : ''}
-          <span class="ms-label truncate">${initProps.btnText}</span>
+          <span class="ms-label truncate">${escHtml(initProps.btnText)}</span>
           <span class="ms-caret text-[10px] ${initProps.isActive ? 'text-teal-700' : 'text-slate-400'}">▾</span>
         </button>
         <div class="ms-menu hidden absolute left-0 top-full mt-1 z-50 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl text-slate-800">
@@ -4209,8 +4211,8 @@
           <div class="max-h-52 overflow-y-auto space-y-1">
             ${options.map(o => `
               <label class="flex items-center gap-2 rounded-lg px-2 py-1 text-xs hover:bg-slate-50 cursor-pointer">
-                <input type="checkbox" class="ms-cb rounded text-teal-600" value="${o.value}" ${selSet.has(o.value) ? 'checked' : ''} />
-                <span class="truncate">${o.label}</span>
+                <input type="checkbox" class="ms-cb rounded text-teal-600" value="${escHtml(o.value)}" ${selSet.has(o.value) ? 'checked' : ''} />
+                <span class="truncate">${escHtml(o.label)}</span>
               </label>
             `).join('')}
           </div>
@@ -4226,7 +4228,7 @@
         btn.title = p.title;
         btn.innerHTML = `
           ${p.isActive ? '<span class="ms-dot h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600"></span>' : ''}
-          <span class="ms-label truncate">${p.btnText}</span>
+          <span class="ms-label truncate">${escHtml(p.btnText)}</span>
           <span class="ms-caret text-[10px] ${p.isActive ? 'text-teal-700' : 'text-slate-400'}">▾</span>
         `;
       }
@@ -4320,7 +4322,7 @@
       const wSel = document.getElementById('reportFilterWeek');
       if (wSel) {
         refreshWeekOrder();
-        wSel.innerHTML = '<option value="ALL">All Weeks</option>' + WEEK_ORDER.map(w => `<option value="${w}">${w}</option>`).join('');
+        wSel.innerHTML = '<option value="ALL">All Weeks</option>' + WEEK_ORDER.map(w => `<option value="${escHtml(w)}">${escHtml(w)}</option>`).join('');
         wSel.value = rf.week;
       }
       const regions = [...new Set(state.records.map(r => r.Region).filter(Boolean))].sort();
@@ -4535,7 +4537,7 @@ function getActivePeriodSummary(filtered) {
 
       const metricSel = document.getElementById('reportMetricSelect');
       if (!ds.metrics.some(m => m.value === state.reportMetric)) state.reportMetric = ds.metrics[0].value;
-      metricSel.innerHTML = ds.metrics.map(m => `<option value="${m.value}">${m.label}</option>`).join('');
+      metricSel.innerHTML = ds.metrics.map(m => `<option value="${escHtml(m.value)}">${escHtml(m.label)}</option>`).join('');
       metricSel.value = state.reportMetric;
 
       const isPivot = state.reportViz === 'pivot';
@@ -4578,11 +4580,11 @@ function getActivePeriodSummary(filtered) {
             const lowNameCls = lowZero ? 'bg-rose-100 text-rose-900 font-bold' : (l ? 'bg-slate-50/60 text-slate-900 font-medium' : '');
             const lowDayCls = lowZero ? 'bg-rose-600 text-white font-extrabold' : (l ? 'bg-amber-50 text-amber-800 font-bold' : '');
             htmlRows += `<tr>
-              <td class="px-3 py-2 ${h ? 'bg-emerald-50/60 font-medium text-slate-900' : ''}">${h ? h.device : ''}</td>
+              <td class="px-3 py-2 ${h ? 'bg-emerald-50/60 font-medium text-slate-900' : ''}">${h ? escHtml(h.device) : ''}</td>
               <td class="px-2 py-2 text-center ${h ? 'bg-emerald-100/80 font-bold text-emerald-900' : ''}">${h ? fmtDay(h) : ''}</td>
-              <td class="px-3 py-2 ${m ? 'bg-amber-50/50 font-medium text-slate-900' : ''}">${m ? m.device : ''}</td>
+              <td class="px-3 py-2 ${m ? 'bg-amber-50/50 font-medium text-slate-900' : ''}">${m ? escHtml(m.device) : ''}</td>
               <td class="px-2 py-2 text-center ${m ? 'bg-amber-100/80 font-bold text-amber-900' : ''}">${m ? fmtDay(m) : ''}</td>
-              <td class="px-3 py-2 ${lowNameCls}">${l ? l.device : ''}</td>
+              <td class="px-3 py-2 ${lowNameCls}">${l ? escHtml(l.device) : ''}</td>
               <td class="px-2 py-2 text-center ${lowDayCls}">${l ? fmtDay(l) : ''}</td>
             </tr>`;
           }
@@ -4606,7 +4608,7 @@ function getActivePeriodSummary(filtered) {
                 : String(bv || '').localeCompare(String(av || ''));
             });
           }
-          thead.innerHTML = '<tr>' + ds.headers.map((h, hi) => `<th data-sort-col="${hi}" class="px-3 py-2.5 whitespace-nowrap cursor-pointer select-none hover:bg-slate-100 transition">${h}${sortIcon(hi)}</th>`).join('') + '</tr>';
+          thead.innerHTML = '<tr>' + ds.headers.map((h, hi) => `<th data-sort-col="${hi}" class="px-3 py-2.5 whitespace-nowrap cursor-pointer select-none hover:bg-slate-100 transition">${escHtml(h)}${sortIcon(hi)}</th>`).join('') + '</tr>';
 
           const cellStyle = (val, ci, rowArr) => {
             if (state.reportType === 'kpi') {
@@ -4643,7 +4645,7 @@ function getActivePeriodSummary(filtered) {
           };
 
           tbody.innerHTML = displayRows.length
-            ? displayRows.map(r => `<tr class="hover:bg-slate-50/80">${r.map((c, ci) => `<td class="px-3 py-2 tabular-nums ${cellStyle(c, ci, r)}">${typeof c === 'number' ? c.toLocaleString() : c}</td>`).join('')}</tr>`).join('')
+            ? displayRows.map(r => `<tr class="hover:bg-slate-50/80">${r.map((c, ci) => `<td class="px-3 py-2 tabular-nums ${cellStyle(c, ci, r)}">${typeof c === 'number' ? c.toLocaleString() : escHtml(c)}</td>`).join('')}</tr>`).join('')
             : `<tr><td colspan="${ds.headers.length}" class="p-6 text-center text-slate-500">No records match the selected filters.</td></tr>`;
         }
         thead.querySelectorAll('[data-sort-col]').forEach(th => {
@@ -5085,7 +5087,7 @@ function getFilteredRecords(ignoreWeek = false) {
 
       refreshWeekOrder();
       const weeks = [...WEEK_ORDER];
-      weekSel.innerHTML = '<option value="ALL">All Weeks</option>' + weeks.map(w => `<option value="${w}">${w}</option>`).join('');
+      weekSel.innerHTML = '<option value="ALL">All Weeks</option>' + weeks.map(w => `<option value="${escHtml(w)}">${escHtml(w)}</option>`).join('');
       weekSel.value = state.filters.week;
 
       const regions = [...new Set(state.records.map(r => r.Region).filter(Boolean))].sort();
@@ -5118,23 +5120,23 @@ function getFilteredRecords(ignoreWeek = false) {
       }, true);
 
       const facilities = [...new Set(state.records.map(r => r.Facility_Name))].sort();
-      singleSel.innerHTML = facilities.map(f => `<option value="${f}">${f}</option>`).join('');
+      singleSel.innerHTML = facilities.map(f => `<option value="${escHtml(f)}">${escHtml(f)}</option>`).join('');
       if (facilities.includes(state.singleFacility)) singleSel.value = state.singleFacility;
 
       // Also populate Data Entry dropdowns
       const eWeek = document.getElementById('entryWeek');
       const eFac = document.getElementById('entryFacility');
       if (eWeek && eFac) {
-        eWeek.innerHTML = weeks.map(w => `<option value="${w}">${w}</option>`).join('') + '<option value="__NEW__">+ Add New Week...</option>';
-        eFac.innerHTML = facilities.map(f => `<option value="${f}">${f}</option>`).join('') + '<option value="__NEW__">+ Add New Facility...</option>';
+        eWeek.innerHTML = weeks.map(w => `<option value="${escHtml(w)}">${escHtml(w)}</option>`).join('') + '<option value="__NEW__">+ Add New Week...</option>';
+        eFac.innerHTML = facilities.map(f => `<option value="${escHtml(f)}">${escHtml(f)}</option>`).join('') + '<option value="__NEW__">+ Add New Facility...</option>';
         populateEntryDevices();
       }
       const fuFac = document.getElementById('fuFacility');
-      if (fuFac) fuFac.innerHTML = facilities.map(f => `<option value="${f}">${f}</option>`).join('');
+      if (fuFac) fuFac.innerHTML = facilities.map(f => `<option value="${escHtml(f)}">${escHtml(f)}</option>`).join('');
       const secFac = document.getElementById('secFacility');
       const sqFac = document.getElementById('sqFacility');
-      if (secFac) secFac.innerHTML = facilities.map(f => `<option value="${f}">${f}</option>`).join('');
-      if (sqFac) sqFac.innerHTML = facilities.map(f => `<option value="${f}">${f}</option>`).join('');
+      if (secFac) secFac.innerHTML = facilities.map(f => `<option value="${escHtml(f)}">${escHtml(f)}</option>`).join('');
+      if (sqFac) sqFac.innerHTML = facilities.map(f => `<option value="${escHtml(f)}">${escHtml(f)}</option>`).join('');
     }
 
     const MANUAL_ENTRIES_KEY = 'msupply_manual_entries_v1';
@@ -5176,8 +5178,8 @@ function getFilteredRecords(ignoreWeek = false) {
       listEl.innerHTML = manual.map((m, idx) => `
         <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
           <div class="min-w-0">
-            <span class="font-bold text-slate-900">${m.Facility_Name}</span> &bull; <span class="text-slate-600">${m.device_name}</span>
-            <span class="block text-[11px] text-slate-500">${m.week_label} &bull; Rx: ${m.rx_count} &bull; Usage: ${m.total_device_daily_usage}/7d &bull; Sync: ${m.total_days_sync}/7d &bull; By: ${m.submitted_by || 'Staff'}</span>
+            <span class="font-bold text-slate-900">${escHtml(m.Facility_Name)}</span> &bull; <span class="text-slate-600">${escHtml(m.device_name)}</span>
+            <span class="block text-[11px] text-slate-500">${escHtml(m.week_label)} &bull; Rx: ${escHtml(m.rx_count)} &bull; Usage: ${escHtml(m.total_device_daily_usage)}/7d &bull; Sync: ${escHtml(m.total_days_sync)}/7d &bull; By: ${escHtml(m.submitted_by || 'Staff')}</span>
           </div>
           <button type="button" data-del-manual="${idx}" class="shrink-0 rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50">Remove</button>
         </div>
@@ -5203,7 +5205,7 @@ function getFilteredRecords(ignoreWeek = false) {
           : facSelVal;
       const devSel = document.getElementById('entryDevice');
       const devs = [...new Set(state.records.filter(r => r.Facility_Name === facName).map(r => r.device_name))];
-      devSel.innerHTML = devs.map(d => `<option value="${d}">${d}</option>`).join('') + '<option value="__NEW__">+ Custom Dispensary...</option>';
+      devSel.innerHTML = devs.map(d => `<option value="${escHtml(d)}">${escHtml(d)}</option>`).join('') + '<option value="__NEW__">+ Custom Dispensary...</option>';
       document.getElementById('entryNewDeviceWrap').classList.add('hidden');
       syncEntrySiteDefaults();
     }
@@ -5234,8 +5236,8 @@ function getFilteredRecords(ignoreWeek = false) {
     }
 
     function badgeForStocktake(status, weekLabel) {
-      if (status === 'RECENT') return `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">${WEEK_SHORT[weekLabel] || weekLabel}</span>`;
-      if (status === 'AGING') return `<span class="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-700">${WEEK_SHORT[weekLabel] || weekLabel}</span>`;
+      if (status === 'RECENT') return `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">${escHtml(WEEK_SHORT[weekLabel] || weekLabel)}</span>`;
+      if (status === 'AGING') return `<span class="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-700">${escHtml(WEEK_SHORT[weekLabel] || weekLabel)}</span>`;
       return `<span class="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-semibold text-rose-700">Not recorded (4 wks)</span>`;
     }
 
@@ -5319,10 +5321,10 @@ function getFilteredRecords(ignoreWeek = false) {
             <div class="min-w-0 space-y-0.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 ${badgeForSeverity(a.severity)}
-                <span class="text-xs font-bold text-slate-900">${a.record.Facility_Name}</span>
-                <span class="text-xs text-slate-500">&bull; ${a.record.device_name}</span>
+                <span class="text-xs font-bold text-slate-900">${escHtml(a.record.Facility_Name)}</span>
+                <span class="text-xs text-slate-500">&bull; ${escHtml(a.record.device_name)}</span>
               </div>
-              <p class="text-[11px] text-slate-600">${a.reason} <span class="text-slate-400">(${a.record.Region} &bull; ${a.record.week_label})</span></p>
+              <p class="text-[11px] text-slate-600">${escHtml(a.reason)} <span class="text-slate-400">(${escHtml(a.record.Region)} &bull; ${escHtml(a.record.week_label)})</span></p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-inspect="${encodeURIComponent(a.record.Facility_Name)}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Inspect</button>
@@ -5381,11 +5383,11 @@ function getFilteredRecords(ignoreWeek = false) {
       const sngSel = document.getElementById('ovSyncTsSingleSel');
       if (cmpSel && cmpSel.options.length !== syncDispAll.length) {
         const prevSel = new Set([...cmpSel.selectedOptions].map(o => o.value));
-        cmpSel.innerHTML = syncDispAll.slice(0, 60).map((f, i) => `<option value="${f.name}" ${prevSel.has(f.name) || (!prevSel.size && i < 3) ? 'selected' : ''}>${f.name}</option>`).join('');
+        cmpSel.innerHTML = syncDispAll.slice(0, 60).map((f, i) => `<option value="${escHtml(f.name)}" ${prevSel.has(f.name) || (!prevSel.size && i < 3) ? 'selected' : ''}>${escHtml(f.name)}</option>`).join('');
       }
       if (sngSel && sngSel.options.length !== syncDispAll.length) {
         const prevVal = sngSel.value;
-        sngSel.innerHTML = syncDispAll.map(f => `<option value="${f.name}" ${f.name === prevVal ? 'selected' : ''}>${f.name}</option>`).join('');
+        sngSel.innerHTML = syncDispAll.map(f => `<option value="${escHtml(f.name)}" ${f.name === prevVal ? 'selected' : ''}>${escHtml(f.name)}</option>`).join('');
       }
 
       let ovSyncTargets = syncDispAll.slice(0, 5);
@@ -5625,14 +5627,14 @@ function getFilteredRecords(ignoreWeek = false) {
           <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 cursor-pointer hover:bg-slate-100 transition" data-inspect="${encodeURIComponent(f.name)}">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
-                <span class="truncate text-xs font-bold text-slate-900">${f.name}</span>
+                <span class="truncate text-xs font-bold text-slate-900">${escHtml(f.name)}</span>
                 ${badgeForStocktake(f.stocktakeStatus, f.lastStocktakeWeek)}
               </div>
               <div class="mt-1 flex items-center gap-2">
                 <div class="h-1.5 flex-1 rounded-full bg-slate-200 overflow-hidden">
-                  <div class="h-full ${barColor}" style="width: ${f.perfScore}%"></div>
+                  <div class="h-full ${barColor}" style="width: ${escHtml(f.perfScore)}%"></div>
                 </div>
-                <span class="text-[11px] font-semibold text-slate-700 w-9 text-right">${f.perfScore}/100</span>
+                <span class="text-[11px] font-semibold text-slate-700 w-9 text-right">${escHtml(f.perfScore)}/100</span>
               </div>
             </div>
           </div>
@@ -5646,9 +5648,9 @@ function getFilteredRecords(ignoreWeek = false) {
       const natEl = document.getElementById('nationalSummaryGrid');
       natEl.innerHTML = state.nationalSummary.map(item => `
         <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
-          <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">${item.category}</span>
-          <span class="mt-1 block text-lg font-extrabold text-slate-900">${item.value}</span>
-          <span class="block text-[11px] leading-tight text-slate-600">${item.indicator}</span>
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">${escHtml(item.category)}</span>
+          <span class="mt-1 block text-lg font-extrabold text-slate-900">${escHtml(item.value)}</span>
+          <span class="block text-[11px] leading-tight text-slate-600">${escHtml(item.indicator)}</span>
         </div>
       `).join('');
     }
@@ -5664,7 +5666,7 @@ function getFilteredRecords(ignoreWeek = false) {
         const chipsEl = document.getElementById('tsFacilityChips');
         chipsEl.innerHTML = facilities.map(f => {
           const active = state.selectedCompareFacilities.includes(f.name);
-          return `<button type="button" data-cmp-fac="${encodeURIComponent(f.name)}" class="rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${active ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">${f.name.replace(' Government Hospital', '')} (${f.totalRx})</button>`;
+          return `<button type="button" data-cmp-fac="${encodeURIComponent(f.name)}" class="rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${active ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">${escHtml(f.name.replace(' Government Hospital', ''))} (${escHtml(f.totalRx)})</button>`;
         }).join('');
         chipsEl.querySelectorAll('[data-cmp-fac]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -5797,8 +5799,8 @@ function getFilteredRecords(ignoreWeek = false) {
             : `<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">0</span>`;
         return `
           <tr class="hover:bg-slate-50 cursor-pointer transition" data-inspect="${encodeURIComponent(f.name)}">
-            <td class="px-4 py-2.5 font-semibold text-slate-900">${f.name}</td>
-            <td class="px-3 py-2.5 text-slate-500">${f.region}</td>
+            <td class="px-4 py-2.5 font-semibold text-slate-900">${escHtml(f.name)}</td>
+            <td class="px-3 py-2.5 text-slate-500">${escHtml(f.region)}</td>
             <td class="px-3 py-2.5 text-right tabular-nums">${w1}</td>
             <td class="px-3 py-2.5 text-right tabular-nums">${w2}</td>
             <td class="px-3 py-2.5 text-right tabular-nums">${w3}</td>
@@ -5825,16 +5827,16 @@ function getFilteredRecords(ignoreWeek = false) {
       } else if (ops.nextBundleDate) {
         const diffDays = Math.ceil((new Date(ops.nextBundleDate) - new Date()) / 86400000);
         if (diffDays < 0) {
-          warnings.push(`<strong>Tablet Data Bundle Overdue (${ops.nextBundleDate}):</strong> Renewal date has passed.`);
+          warnings.push(`<strong>Tablet Data Bundle Overdue (${escHtml(ops.nextBundleDate)}):</strong> Renewal date has passed.`);
         } else if (diffDays <= 5 || ops.bundleStatus === 'Due Soon') {
-          warnings.push(`<strong>Data Bundle Expiring Soon:</strong> Next renewal scheduled for <strong>${ops.nextBundleDate}</strong> (${diffDays}d remaining).`);
+          warnings.push(`<strong>Data Bundle Expiring Soon:</strong> Next renewal scheduled for <strong>${escHtml(ops.nextBundleDate)}</strong> (${diffDays}d remaining).`);
         }
       }
 
       const openSec = (ops.securityAlerts || []).filter(a => a.status !== 'Completed');
       if (openSec.length > 0) {
         const staleCount = openSec.filter(a => a.date && ((Date.now() - new Date(a.date).getTime()) > 48 * 3600 * 1000)).length;
-        warnings.push(`<strong>${openSec.length} Open Device Security Alert${openSec.length > 1 ? 's' : ''}:</strong> ${staleCount ? `${staleCount} open >48h` : 'Needs Supervisor review'} (${openSec[0].eventType} at ${openSec[0].facility}).`);
+        warnings.push(`<strong>${openSec.length} Open Device Security Alert${openSec.length > 1 ? 's' : ''}:</strong> ${staleCount ? `${staleCount} open >48h` : 'Needs Supervisor review'} (${escHtml(openSec[0].eventType)} at ${escHtml(openSec[0].facility)}).`);
       }
 
       if (!warnings.length) {
@@ -5935,18 +5937,18 @@ function getFilteredRecords(ignoreWeek = false) {
         const badge = g.avgScore >= 70 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : g.avgScore >= 40 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
         const siteBadges = [g.hivSite === 'Yes' ? 'HIV' : null, g.tbSite === 'Yes' ? 'TB' : null].filter(Boolean).join('/');
         const nameCell = groupBy === 'dispensary'
-          ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.parentFacility)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${g.name}</span><span class="block text-[10px] text-slate-400">${g.parentFacility} · ${g.district}${siteBadges ? ' · ' + siteBadges : ''}</span></button>`
+          ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.parentFacility)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${escHtml(g.name)}</span><span class="block text-[10px] text-slate-400">${escHtml(g.parentFacility)} · ${escHtml(g.district)}${siteBadges ? ' · ' + siteBadges : ''}</span></button>`
           : groupBy === 'facility'
-            ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.name)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${g.name}</span><span class="block text-[10px] text-slate-400">${g.district} · ${g.type}</span></button>`
-            : `<span class="font-bold text-slate-900">${g.name}</span>`;
+            ? `<button type="button" class="text-left group" data-inspect="${encodeURIComponent(g.name)}"><span class="font-bold text-slate-900 group-hover:text-teal-700">${i + 1}. ${escHtml(g.name)}</span><span class="block text-[10px] text-slate-400">${escHtml(g.district)} · ${escHtml(g.type)}</span></button>`
+            : `<span class="font-bold text-slate-900">${escHtml(g.name)}</span>`;
         return `
           <tr class="hover:bg-slate-50 transition">
             <td class="px-4 py-3">${nameCell}</td>
-            <td class="px-3 py-3 text-center text-slate-600">${g.facCount} / ${g.devCount}</td>
-            <td class="px-3 py-3 text-center"><span class="inline-block rounded-lg border px-2 py-0.5 font-bold ${badge}">${g.avgScore}/100 (${g.grade})</span></td>
-            <td class="px-3 py-3 text-right tabular-nums">${g.stPct}%</td>
+            <td class="px-3 py-3 text-center text-slate-600">${escHtml(g.facCount)} / ${escHtml(g.devCount)}</td>
+            <td class="px-3 py-3 text-center"><span class="inline-block rounded-lg border px-2 py-0.5 font-bold ${badge}">${escHtml(g.avgScore)}/100 (${escHtml(g.grade)})</span></td>
+            <td class="px-3 py-3 text-right tabular-nums">${escHtml(g.stPct)}%</td>
             <td class="px-3 py-3 text-right tabular-nums font-medium text-slate-700">${g.totInvAdj.toLocaleString()}</td>
-            <td class="px-3 py-3 text-right tabular-nums">${g.fulPct}%</td>
+            <td class="px-3 py-3 text-right tabular-nums">${escHtml(g.fulPct)}%</td>
             <td class="px-3 py-3 text-right tabular-nums">${g.avgSync.toFixed(1)} / 7d</td>
             <td class="px-4 py-3 text-right font-bold tabular-nums text-slate-900">${g.totRx.toLocaleString()}</td>
           </tr>
@@ -6038,12 +6040,12 @@ function getFilteredRecords(ignoreWeek = false) {
               : '<span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">MDM Pending</span>';
         return `
           <tr class="hover:bg-slate-50 transition">
-            <td class="px-4 py-2.5"><div class="font-bold text-slate-900">${r.facility}</div><div class="text-[11px] text-slate-500">${r.device}</div>${r.geo || r.mod ? `<div class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px]">${r.geo ? `<span class="rounded px-1.5 py-0.5 font-semibold ${r.geo === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">Geo: ${r.geo}</span>` : ''}${r.mod ? `<span class="text-slate-400">${r.mod}${r.os ? ' · Android ' + r.os : ''}</span>` : ''}</div>` : ''}</td>
-            <td class="px-3 py-2.5 text-slate-600">${r.district}</td>
-            <td class="px-3 py-2.5 font-mono text-[11px] ${r.mdmLastUsed ? 'text-slate-900 font-semibold' : 'text-slate-400'}">${r.mdmLastUsed || 'Not imported'}</td>
-            <td class="px-3 py-2.5 text-center tabular-nums">${r.hasMdmField ? `${r.avgMdm}/7d` : '—'}</td>
-            <td class="px-3 py-2.5 text-center tabular-nums">${r.avgUse}/7d</td>
-            <td class="px-3 py-2.5 text-center tabular-nums ${r.syncDays === 0 ? 'font-bold text-rose-600' : ''}">${r.avgSync}/7d</td>
+            <td class="px-4 py-2.5"><div class="font-bold text-slate-900">${escHtml(r.facility)}</div><div class="text-[11px] text-slate-500">${escHtml(r.device)}</div>${r.geo || r.mod ? `<div class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px]">${r.geo ? `<span class="rounded px-1.5 py-0.5 font-semibold ${r.geo === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">Geo: ${escHtml(r.geo)}</span>` : ''}${r.mod ? `<span class="text-slate-400">${escHtml(r.mod)}${r.os ? ' · Android ' + escHtml(r.os) : ''}</span>` : ''}</div>` : ''}</td>
+            <td class="px-3 py-2.5 text-slate-600">${escHtml(r.district)}</td>
+            <td class="px-3 py-2.5 font-mono text-[11px] ${r.mdmLastUsed ? 'text-slate-900 font-semibold' : 'text-slate-400'}">${escHtml(r.mdmLastUsed || 'Not imported')}</td>
+            <td class="px-3 py-2.5 text-center tabular-nums">${r.hasMdmField ? `${escHtml(r.avgMdm)}/7d` : '—'}</td>
+            <td class="px-3 py-2.5 text-center tabular-nums">${escHtml(r.avgUse)}/7d</td>
+            <td class="px-3 py-2.5 text-center tabular-nums ${r.syncDays === 0 ? 'font-bold text-rose-600' : ''}">${escHtml(r.avgSync)}/7d</td>
             <td class="px-4 py-2.5 text-right">${badge}</td>
           </tr>
         `;
@@ -6085,10 +6087,10 @@ function getFilteredRecords(ignoreWeek = false) {
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5 cursor-pointer hover:border-teal-300 transition" data-inspect="${encodeURIComponent(f.name)}">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 class="text-sm font-bold text-slate-900">${f.name}</h3>
-              <p class="text-[11px] text-slate-500">${f.region} &bull; ${f.district} &bull; ${f.deviceCount} dispensaries</p>
+              <h3 class="text-sm font-bold text-slate-900">${escHtml(f.name)}</h3>
+              <p class="text-[11px] text-slate-500">${escHtml(f.region)} &bull; ${escHtml(f.district)} &bull; ${escHtml(f.deviceCount)} dispensaries</p>
             </div>
-            <span class="rounded-lg bg-slate-900 px-2 py-1 text-xs font-bold text-white">${f.perfScore}/100</span>
+            <span class="rounded-lg bg-slate-900 px-2 py-1 text-xs font-bold text-white">${escHtml(f.perfScore)}/100</span>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
             <div>
@@ -6103,7 +6105,7 @@ function getFilteredRecords(ignoreWeek = false) {
           <div class="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center text-[11px]">
             <div><span class="block text-slate-400">Usage</span><span class="font-bold text-slate-800">${f.avgUsage.toFixed(1)}/7d</span></div>
             <div><span class="block text-slate-400">Sync</span><span class="font-bold text-slate-800">${f.avgSync.toFixed(1)}/7d</span></div>
-            <div><span class="block text-slate-400">Ord / Inv / Adj</span><span class="font-bold text-slate-800">${f.totalIntOrder} / ${f.totalSupInv} / ${f.totalInvAdj}</span></div>
+            <div><span class="block text-slate-400">Ord / Inv / Adj</span><span class="font-bold text-slate-800">${escHtml(f.totalIntOrder)} / ${escHtml(f.totalSupInv)} / ${escHtml(f.totalInvAdj)}</span></div>
           </div>
         </div>
       `).join('');
@@ -6113,20 +6115,20 @@ function getFilteredRecords(ignoreWeek = false) {
         return `
           <tr class="hover:bg-slate-50 transition">
             <td class="px-4 py-3">
-              <div class="font-bold text-slate-900">${f.name}</div>
-              <div class="text-[11px] text-slate-500">${f.region} &bull; ${f.district} (${f.deviceCount} dispensaries)</div>
+              <div class="font-bold text-slate-900">${escHtml(f.name)}</div>
+              <div class="text-[11px] text-slate-500">${escHtml(f.region)} &bull; ${escHtml(f.district)} (${escHtml(f.deviceCount)} dispensaries)</div>
             </td>
             <td class="px-3 py-3">
               ${badgeForStocktake(f.stocktakeStatus, f.lastStocktakeWeek)}
-              <div class="mt-0.5 text-[10px] text-slate-400">${f.totalStocktake} ops recorded</div>
+              <div class="mt-0.5 text-[10px] text-slate-400">${escHtml(f.totalStocktake)} ops recorded</div>
             </td>
             <td class="px-3 py-3 text-center">
-              <span class="inline-block rounded-lg border px-2 py-0.5 text-xs font-bold ${scoreColor}">${f.perfScore}/100</span>
+              <span class="inline-block rounded-lg border px-2 py-0.5 text-xs font-bold ${scoreColor}">${escHtml(f.perfScore)}/100</span>
             </td>
             <td class="px-3 py-3 text-right tabular-nums">${f.avgUsage.toFixed(1)} / 7d</td>
             <td class="px-3 py-3 text-right tabular-nums">${f.avgSync.toFixed(1)} / 7d</td>
-            <td class="px-3 py-3 text-right tabular-nums font-medium text-slate-700">${f.totalInvAdj}</td>
-            <td class="px-3 py-3 text-right tabular-nums">${f.totalIntOrder} / ${f.totalSupInv}</td>
+            <td class="px-3 py-3 text-right tabular-nums font-medium text-slate-700">${escHtml(f.totalInvAdj)}</td>
+            <td class="px-3 py-3 text-right tabular-nums">${escHtml(f.totalIntOrder)} / ${escHtml(f.totalSupInv)}</td>
             <td class="px-3 py-3 text-right font-bold text-slate-900 tabular-nums">${f.totalRx.toLocaleString()}</td>
             <td class="px-4 py-3 text-right">
               <button type="button" data-inspect="${encodeURIComponent(f.name)}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Inspect</button>
@@ -6221,11 +6223,11 @@ function getFilteredRecords(ignoreWeek = false) {
         invBody.innerHTML = invFiltered.length ? invFiltered.map(x => {
           const net = (x.a || 0) - (x.r || 0);
           return `<tr class="hover:bg-slate-50">
-            <td class="px-3.5 py-2 font-semibold text-slate-800">${x.s}</td>
-            <td class="px-3 py-2 text-right tabular-nums text-emerald-700 font-semibold">+${x.a}</td>
-            <td class="px-3 py-2 text-right tabular-nums text-rose-700 font-semibold">-${x.r}</td>
+            <td class="px-3.5 py-2 font-semibold text-slate-800">${escHtml(x.s)}</td>
+            <td class="px-3 py-2 text-right tabular-nums text-emerald-700 font-semibold">+${escHtml(x.a)}</td>
+            <td class="px-3 py-2 text-right tabular-nums text-rose-700 font-semibold">-${escHtml(x.r)}</td>
             <td class="px-3 py-2 text-right tabular-nums font-bold ${net < 0 ? 'text-rose-700' : net > 0 ? 'text-emerald-700' : 'text-slate-600'}">${net > 0 ? '+' : ''}${net}</td>
-            <td class="px-3.5 py-2 text-right tabular-nums text-slate-700">${x.a + x.r}</td>
+            <td class="px-3.5 py-2 text-right tabular-nums text-slate-700">${escHtml(x.a) + escHtml(x.r)}</td>
           </tr>`;
         }).join('') : '<tr><td colspan="5" class="p-4 text-center text-xs text-slate-500">No stores match filter.</td></tr>';
       }
@@ -6294,20 +6296,20 @@ function getFilteredRecords(ignoreWeek = false) {
       if (agBody) {
         agBody.innerHTML = agList.slice(0, 150).map(x => {
           const dsBadge = x.ds === null ? '<span class="text-slate-400">—</span>'
-            : x.ds <= 1 ? `<span class="rounded bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700">${x.ds}d</span>`
-            : x.ds <= 7 ? `<span class="rounded bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-700">${x.ds}d</span>`
-            : `<span class="rounded bg-rose-50 px-1.5 py-0.5 font-bold text-rose-700">${x.ds}d</span>`;
+            : x.ds <= 1 ? `<span class="rounded bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700">${escHtml(x.ds)}d</span>`
+            : x.ds <= 7 ? `<span class="rounded bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-700">${escHtml(x.ds)}d</span>`
+            : `<span class="rounded bg-rose-50 px-1.5 py-0.5 font-bold text-rose-700">${escHtml(x.ds)}d</span>`;
           const dstBadge = x.dst === null ? '<span class="text-amber-700 font-semibold">Never</span>'
-            : x.dst > 30 ? `<span class="font-bold text-amber-800">${x.dst}d</span>`
+            : x.dst > 30 ? `<span class="font-bold text-amber-800">${escHtml(x.dst)}d</span>`
             : `${x.dst}d`;
           return `<tr class="hover:bg-slate-50">
-            <td class="px-3.5 py-2 font-semibold text-slate-800">${x.s}</td>
-            <td class="px-2.5 py-2 text-[11px] text-slate-500 capitalize">${x.t || '—'}</td>
+            <td class="px-3.5 py-2 font-semibold text-slate-800">${escHtml(x.s)}</td>
+            <td class="px-2.5 py-2 text-[11px] text-slate-500 capitalize">${escHtml(x.t || '—')}</td>
             <td class="px-2.5 py-2 text-right tabular-nums">${dsBadge}</td>
             <td class="px-2.5 py-2 text-right tabular-nums">${dstBadge}</td>
-            <td class="px-2.5 py-2 text-right tabular-nums font-semibold ${x.cr > 0 ? 'text-blue-700' : 'text-slate-500'}">${x.cr || 0}</td>
-            <td class="px-2.5 py-2 text-right tabular-nums text-slate-600">${x.dcr !== null && x.dcr !== undefined ? x.dcr + 'd' : '—'}</td>
-            <td class="px-3.5 py-2 text-right tabular-nums text-slate-700">${x.rx || 0}</td>
+            <td class="px-2.5 py-2 text-right tabular-nums font-semibold ${x.cr > 0 ? 'text-blue-700' : 'text-slate-500'}">${escHtml(x.cr || 0)}</td>
+            <td class="px-2.5 py-2 text-right tabular-nums text-slate-600">${x.dcr !== null && x.dcr !== undefined ? escHtml(x.dcr) + 'd' : '—'}</td>
+            <td class="px-3.5 py-2 text-right tabular-nums text-slate-700">${escHtml(x.rx || 0)}</td>
           </tr>`;
         }).join('') || '<tr><td colspan="7" class="p-4 text-center text-xs text-slate-500">No sites match filter.</td></tr>';
       }
@@ -6345,7 +6347,7 @@ function getFilteredRecords(ignoreWeek = false) {
         const maxM = sortedMods[0]?.[1] || 1;
         modEl.innerHTML = sortedMods.map(([m, c]) => `
           <div>
-            <div class="flex justify-between text-[11px] font-semibold text-slate-700 mb-0.5"><span>${m}</span><span class="tabular-nums">${c} (${Math.round((c / (geoScoped.length || 1)) * 100)}%)</span></div>
+            <div class="flex justify-between text-[11px] font-semibold text-slate-700 mb-0.5"><span>${escHtml(m)}</span><span class="tabular-nums">${escHtml(c)} (${Math.round((c / (geoScoped.length || 1)) * 100)}%)</span></div>
             <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-[#1f6fb2]" style="width:${Math.round((c / maxM) * 100)}%"></div></div>
           </div>
         `).join('');
@@ -6353,7 +6355,7 @@ function getFilteredRecords(ignoreWeek = false) {
       const osEl = document.getElementById('opsDeviceOsBadges');
       if (osEl) {
         osEl.innerHTML = [...osCounts.entries()].sort((a, b) => b[1] - a[1]).map(([o, c]) =>
-          `<span class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700">${o}: <span class="text-slate-900">${c}</span></span>`
+          `<span class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700">${escHtml(o)}: <span class="text-slate-900">${escHtml(c)}</span></span>`
         ).join('');
       }
 
@@ -6369,19 +6371,19 @@ function getFilteredRecords(ignoreWeek = false) {
         geoBody.innerHTML = geoList.slice(0, 150).map(g => {
           const geoBadge = g.geo === 'Active'
             ? '<span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Active</span>'
-            : `<span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">${g.geo || 'Unknown'}</span>`;
+            : `<span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">${escHtml(g.geo || 'Unknown')}</span>`;
           const isLostAlert = g.lost && !/^(Not Enabled|Disabled)$/i.test(g.lost);
           const lostBadge = isLostAlert
-            ? `<span class="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">${g.lost}</span>`
-            : `<span class="text-[11px] text-slate-500">${g.lost || 'Not Enabled'}</span>`;
+            ? `<span class="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">${escHtml(g.lost)}</span>`
+            : `<span class="text-[11px] text-slate-500">${escHtml(g.lost || 'Not Enabled')}</span>`;
           return `<tr class="hover:bg-slate-50">
-            <td class="px-3.5 py-2 font-semibold text-slate-800">${g.d}</td>
-            <td class="px-2.5 py-2 text-slate-600">${g.dist || '—'}</td>
-            <td class="px-2.5 py-2 text-slate-600">${g.u || '—'}</td>
+            <td class="px-3.5 py-2 font-semibold text-slate-800">${escHtml(g.d)}</td>
+            <td class="px-2.5 py-2 text-slate-600">${escHtml(g.dist || '—')}</td>
+            <td class="px-2.5 py-2 text-slate-600">${escHtml(g.u || '—')}</td>
             <td class="px-2.5 py-2">${geoBadge}</td>
             <td class="px-2.5 py-2">${lostBadge}</td>
-            <td class="px-2.5 py-2 text-slate-600">${g.mod || '—'}${g.os ? ` <span class="text-slate-400">· v${g.os}</span>` : ''}</td>
-            <td class="px-3.5 py-2 font-mono text-[11px] text-slate-600">${g.lc || '—'}</td>
+            <td class="px-2.5 py-2 text-slate-600">${escHtml(g.mod || '—')}${g.os ? ` <span class="text-slate-400">· v${escHtml(g.os)}</span>` : ''}</td>
+            <td class="px-3.5 py-2 font-mono text-[11px] text-slate-600">${escHtml(g.lc || '—')}</td>
           </tr>`;
         }).join('') || '<tr><td colspan="7" class="p-4 text-center text-xs text-slate-500">No devices match filter.</td></tr>';
       }
@@ -6420,14 +6422,14 @@ function getFilteredRecords(ignoreWeek = false) {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50">
           <div class="min-w-0 space-y-0.5">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">${item.weeksSilent} wk${item.weeksSilent > 1 ? 's' : ''} silent</span>
-              <span class="text-xs font-bold text-slate-900">${item.facility}</span>
-              <span class="text-xs text-slate-500">&bull; ${item.device}</span>
+              <span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">${escHtml(item.weeksSilent)} wk${item.weeksSilent > 1 ? 's' : ''} silent</span>
+              <span class="text-xs font-bold text-slate-900">${escHtml(item.facility)}</span>
+              <span class="text-xs text-slate-500">&bull; ${escHtml(item.device)}</span>
             </div>
             <p class="text-[11px] text-slate-600">
-              ${item.district} &bull; Focal: <strong>${item.focal || 'Not recorded'}</strong>
-              ${item.phone ? ` &bull; <a href="tel:${item.phone}" class="font-semibold text-teal-700 underline">${item.phone}</a>` : ''}
-              ${item.sim ? ` &bull; SIM: <span class="font-mono">${item.sim}</span>` : ''}
+              ${escHtml(item.district)} &bull; Focal: <strong>${escHtml(item.focal || 'Not recorded')}</strong>
+              ${item.phone ? ` &bull; <a href="tel:${escHtml(item.phone)}" class="font-semibold text-teal-700 underline">${escHtml(item.phone)}</a>` : ''}
+              ${item.sim ? ` &bull; SIM: <span class="font-mono">${escHtml(item.sim)}</span>` : ''}
             </p>
           </div>
           <button type="button" data-escalate-fac="${encodeURIComponent(item.facility)}" class="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">Log Follow-Up Call</button>
@@ -6470,11 +6472,11 @@ function getFilteredRecords(ignoreWeek = false) {
           <div class="space-y-1">
             <div class="flex items-center justify-between gap-2">
               ${badgeForSeverity(a.severity)}
-              <span class="text-[11px] font-medium text-slate-400">${a.record.week_label}</span>
+              <span class="text-[11px] font-medium text-slate-400">${escHtml(a.record.week_label)}</span>
             </div>
-            <h3 class="text-sm font-bold text-slate-900">${a.record.Facility_Name}</h3>
-            <p class="text-xs font-medium text-slate-600">${a.record.device_name} &bull; ${a.record.Region}</p>
-            <p class="text-xs text-slate-600 pt-1">${a.reason}</p>
+            <h3 class="text-sm font-bold text-slate-900">${escHtml(a.record.Facility_Name)}</h3>
+            <p class="text-xs font-medium text-slate-600">${escHtml(a.record.device_name)} &bull; ${escHtml(a.record.Region)}</p>
+            <p class="text-xs text-slate-600 pt-1">${escHtml(a.reason)}</p>
           </div>
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" data-inspect="${encodeURIComponent(a.record.Facility_Name)}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Inspect</button>
@@ -6665,15 +6667,15 @@ function getFilteredRecords(ignoreWeek = false) {
 
       tbody.innerHTML = pageRows.map((r, i) => `
         <tr class="hover:bg-slate-50 transition">
-          <td class="px-3.5 py-2.5 font-bold text-slate-900">${r.facilityName}</td>
-          <td class="px-3 py-2.5 font-medium text-slate-800">${r.deviceName}</td>
-          <td class="px-3 py-2.5"><span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">${r.facilityType}</span></td>
-          <td class="px-3 py-2.5 text-slate-600">${r.region}<span class="block text-[10px] text-slate-400">${r.district}</span></td>
-          <td class="px-3 py-2.5 text-slate-600">${r.chiefdom}</td>
-          <td class="px-3 py-2.5 text-[11px] font-semibold text-teal-700">${r.siteType}</td>
-          <td class="px-3 py-2.5 font-mono text-[11px] ${r.serialNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${r.serialNumber || 'Not recorded'}</td>
-          <td class="px-3 py-2.5 font-mono text-[11px] ${r.simNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${r.simNumber || 'Not recorded'}</td>
-          <td class="px-3 py-2.5 text-[11px] text-slate-600">${r.focalPerson || '—'}<span class="block text-[10px] text-slate-400">${r.networkProvider || ''}</span></td>
+          <td class="px-3.5 py-2.5 font-bold text-slate-900">${escHtml(r.facilityName)}</td>
+          <td class="px-3 py-2.5 font-medium text-slate-800">${escHtml(r.deviceName)}</td>
+          <td class="px-3 py-2.5"><span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">${escHtml(r.facilityType)}</span></td>
+          <td class="px-3 py-2.5 text-slate-600">${escHtml(r.region)}<span class="block text-[10px] text-slate-400">${escHtml(r.district)}</span></td>
+          <td class="px-3 py-2.5 text-slate-600">${escHtml(r.chiefdom)}</td>
+          <td class="px-3 py-2.5 text-[11px] font-semibold text-teal-700">${escHtml(r.siteType)}</td>
+          <td class="px-3 py-2.5 font-mono text-[11px] ${r.serialNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${escHtml(r.serialNumber || 'Not recorded')}</td>
+          <td class="px-3 py-2.5 font-mono text-[11px] ${r.simNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${escHtml(r.simNumber || 'Not recorded')}</td>
+          <td class="px-3 py-2.5 text-[11px] text-slate-600">${escHtml(r.focalPerson || '—')}<span class="block text-[10px] text-slate-400">${escHtml(r.networkProvider || '')}</span></td>
           <td class="px-3.5 py-2.5 text-right">
             ${(getSavedSession()?.role === 'Supervisor')
               ? `<button type="button" data-edit-dev="${i}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-200">Edit</button>`
@@ -6704,15 +6706,15 @@ function getFilteredRecords(ignoreWeek = false) {
             ${(getSavedSession()?.role === 'Supervisor') ? '<button type="button" id="toggleEditProfileBtn" class="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-50">Edit Profile</button>' : '<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500">View Only</span>'}
           </div>
           <div id="profileReadView" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-            <div><span class="block text-[10px] text-slate-500">Facility Name</span><span class="font-bold text-slate-900">${prof.name}</span></div>
-            <div><span class="block text-[10px] text-slate-500">Facility Type / Supply Cycle</span><span class="font-semibold text-slate-800">${prof.facilityType} (${prof.siteTypes})</span> <span class="ml-1 inline-block rounded-full ${prof.supplyCycle === 'Quarterly' ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'} px-1.5 py-0.5 text-[9px] font-bold">${prof.supplyCycle}</span></div>
-            <div><span class="block text-[10px] text-slate-500">Region</span><span class="font-semibold text-slate-800">${prof.region}</span></div>
-            <div><span class="block text-[10px] text-slate-500">District</span><span class="font-semibold text-slate-800">${prof.district}</span></div>
-            <div><span class="block text-[10px] text-slate-500">Chiefdom / Zone</span><span class="font-semibold text-slate-800">${prof.chiefdom}</span></div>
-            <div><span class="block text-[10px] text-slate-500">Device Serial No.</span><span class="font-mono font-semibold text-slate-900">${prof.serialNumber || 'Not recorded'}</span></div>
-            <div><span class="block text-[10px] text-slate-500">SIM Number</span><span class="font-mono font-semibold text-slate-900">${prof.simNumber || 'Not recorded'}</span></div>
-            <div><span class="block text-[10px] text-slate-500">Network / Provider</span><span class="font-semibold text-slate-800">${prof.networkProvider || 'Not recorded'}</span></div>
-            <div><span class="block text-[10px] text-slate-500">Focal Person / Phone</span><span class="font-semibold text-slate-800">${prof.focalPerson || 'Not recorded'}${prof.phoneContact ? ' (' + prof.phoneContact + ')' : ''}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Facility Name</span><span class="font-bold text-slate-900">${escHtml(prof.name)}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Facility Type / Supply Cycle</span><span class="font-semibold text-slate-800">${escHtml(prof.facilityType)} (${escHtml(prof.siteTypes)})</span> <span class="ml-1 inline-block rounded-full ${prof.supplyCycle === 'Quarterly' ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'} px-1.5 py-0.5 text-[9px] font-bold">${escHtml(prof.supplyCycle)}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Region</span><span class="font-semibold text-slate-800">${escHtml(prof.region)}</span></div>
+            <div><span class="block text-[10px] text-slate-500">District</span><span class="font-semibold text-slate-800">${escHtml(prof.district)}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Chiefdom / Zone</span><span class="font-semibold text-slate-800">${escHtml(prof.chiefdom)}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Device Serial No.</span><span class="font-mono font-semibold text-slate-900">${escHtml(prof.serialNumber || 'Not recorded')}</span></div>
+            <div><span class="block text-[10px] text-slate-500">SIM Number</span><span class="font-mono font-semibold text-slate-900">${escHtml(prof.simNumber || 'Not recorded')}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Network / Provider</span><span class="font-semibold text-slate-800">${escHtml(prof.networkProvider || 'Not recorded')}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Focal Person / Phone</span><span class="font-semibold text-slate-800">${escHtml(prof.focalPerson || 'Not recorded')}${prof.phoneContact ? ' (' + escHtml(prof.phoneContact) + ')' : ''}</span></div>
           </div>
           ${(getSavedSession()?.role === 'Supervisor') ? `
           <div class="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2">
@@ -6720,16 +6722,16 @@ function getFilteredRecords(ignoreWeek = false) {
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px]">
               ${devices.map(dName => {
                 const nk = normDevCredKey(dName);
-                const savedDev = (loadFacilityProfiles()[`${facilityName}::${dName}`]) || {};
+                const savedDev = (loadFacilityProfiles()[`${facilityName}::${escHtml(dName)}`]) || {};
                 const cred = EMBEDDED_DEVICE_CREDS[nk] || {};
                 const u = savedDev.deviceUsername || cred.u || 'Not recorded';
                 const p = savedDev.devicePassword || cred.p || 'Not recorded';
                 const pin = savedDev.devicePin || cred.pin || 'Not recorded';
                 return `<div class="rounded-md bg-white border border-amber-200/80 p-2 space-y-0.5">
-                  <div class="font-bold text-slate-900 truncate" title="${dName}">${dName}</div>
-                  <div><span class="text-slate-500">Username:</span> <span class="font-mono font-semibold text-slate-900">${u}</span></div>
-                  <div><span class="text-slate-500">Password:</span> <span class="font-mono font-semibold text-slate-900">${p}</span></div>
-                  <div><span class="text-slate-500">PIN:</span> <span class="font-mono font-semibold text-slate-900">${pin}</span></div>
+                  <div class="font-bold text-slate-900 truncate" title="${escHtml(dName)}">${escHtml(dName)}</div>
+                  <div><span class="text-slate-500">Username:</span> <span class="font-mono font-semibold text-slate-900">${escHtml(u)}</span></div>
+                  <div><span class="text-slate-500">Password:</span> <span class="font-mono font-semibold text-slate-900">${escHtml(p)}</span></div>
+                  <div><span class="text-slate-500">PIN:</span> <span class="font-mono font-semibold text-slate-900">${escHtml(pin)}</span></div>
                 </div>`;
               }).join('')}
             </div>
@@ -6738,30 +6740,30 @@ function getFilteredRecords(ignoreWeek = false) {
             <div>
               <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">Facility Type</label>
               <select id="profEditType" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
-                ${['Hospital','Clinic','CHC','CHP','MCHP'].map(t => `<option value="${t}" ${prof.facilityType === t ? 'selected' : ''}>${t}</option>`).join('')}
+                ${['Hospital','Clinic','CHC','CHP','MCHP'].map(t => `<option value="${escHtml(t)}" ${prof.facilityType === t ? 'selected' : ''}>${escHtml(t)}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">Chiefdom / Zone</label>
-              <input id="profEditChiefdom" type="text" value="${prof.chiefdom}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
+              <input id="profEditChiefdom" type="text" value="${escHtml(prof.chiefdom)}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">Device Serial Number</label>
-              <input id="profEditSerial" type="text" placeholder="e.g. SN-MSUP-0042" value="${prof.serialNumber}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
+              <input id="profEditSerial" type="text" placeholder="e.g. SN-MSUP-0042" value="${escHtml(prof.serialNumber)}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">SIM Number</label>
-              <input id="profEditSim" type="text" placeholder="e.g. +232 76 000000" value="${prof.simNumber}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
+              <input id="profEditSim" type="text" placeholder="e.g. +232 76 000000" value="${escHtml(prof.simNumber)}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">Network Provider</label>
-              <input id="profEditNetwork" type="text" placeholder="e.g. Orange SL / Africell" value="${prof.networkProvider}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
+              <input id="profEditNetwork" type="text" placeholder="e.g. Orange SL / Africell" value="${escHtml(prof.networkProvider)}" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">Focal Person &amp; Phone</label>
               <div class="grid grid-cols-2 gap-1.5">
-                <input id="profEditFocal" type="text" placeholder="Name" value="${prof.focalPerson}" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" />
-                <input id="profEditPhone" type="text" placeholder="Phone" value="${prof.phoneContact}" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" />
+                <input id="profEditFocal" type="text" placeholder="Name" value="${escHtml(prof.focalPerson)}" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" />
+                <input id="profEditPhone" type="text" placeholder="Phone" value="${escHtml(prof.phoneContact)}" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" />
               </div>
             </div>
             <div class="sm:col-span-2 flex justify-end gap-2 pt-1">
@@ -6776,8 +6778,8 @@ function getFilteredRecords(ignoreWeek = false) {
         return `
           <div class="rounded-xl border border-slate-200 overflow-hidden">
             <div class="bg-slate-50 px-3.5 py-2 border-b border-slate-200 flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-900">${dev}</span>
-              <span class="text-[11px] font-medium text-slate-500">HIV Site: ${dRows[0]?.hiv_site || 'No'}</span>
+              <span class="text-xs font-bold text-slate-900">${escHtml(dev)}</span>
+              <span class="text-[11px] font-medium text-slate-500">HIV Site: ${escHtml(dRows[0]?.hiv_site || 'No')}</span>
             </div>
             <div class="overflow-x-auto">
               <table class="min-w-full divide-y divide-slate-100 text-[11px]">
@@ -6796,14 +6798,14 @@ function getFilteredRecords(ignoreWeek = false) {
                 <tbody class="divide-y divide-slate-100">
                   ${dRows.map(r => `
                     <tr>
-                      <td class="px-3 py-2 font-medium text-slate-800">${WEEK_SHORT[r.week_label] || r.week_label}</td>
-                      <td class="px-2 py-2 text-center">${r.total_device_daily_usage}/7</td>
-                      <td class="px-2 py-2 text-center">${r.total_days_sync}/7</td>
-                      <td class="px-2 py-2 text-center ${r.stocktake > 0 ? 'font-bold text-emerald-700' : 'text-slate-400'}">${r.stocktake}</td>
-                      <td class="px-2 py-2 text-center ${r.inv_adj > 0 ? 'font-semibold text-slate-800' : 'text-slate-400'}">${r.inv_adj}</td>
-                      <td class="px-2 py-2 text-center">${r.int_order}</td>
-                      <td class="px-2 py-2 text-center">${r.sup_inv}</td>
-                      <td class="px-3 py-2 text-right font-bold text-slate-900">${r.rx_count}</td>
+                      <td class="px-3 py-2 font-medium text-slate-800">${escHtml(WEEK_SHORT[r.week_label] || r.week_label)}</td>
+                      <td class="px-2 py-2 text-center">${escHtml(r.total_device_daily_usage)}/7</td>
+                      <td class="px-2 py-2 text-center">${escHtml(r.total_days_sync)}/7</td>
+                      <td class="px-2 py-2 text-center ${r.stocktake > 0 ? 'font-bold text-emerald-700' : 'text-slate-400'}">${escHtml(r.stocktake)}</td>
+                      <td class="px-2 py-2 text-center ${r.inv_adj > 0 ? 'font-semibold text-slate-800' : 'text-slate-400'}">${escHtml(r.inv_adj)}</td>
+                      <td class="px-2 py-2 text-center">${escHtml(r.int_order)}</td>
+                      <td class="px-2 py-2 text-center">${escHtml(r.sup_inv)}</td>
+                      <td class="px-3 py-2 text-right font-bold text-slate-900">${escHtml(r.rx_count)}</td>
                     </tr>
                   `).join('')}
                 </tbody>
@@ -6965,23 +6967,23 @@ function getFilteredRecords(ignoreWeek = false) {
         <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-emerald-900">With Airtime Allowance</span>
-            <span class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">${sWith.resRate}% Resolved</span>
+            <span class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">${escHtml(sWith.resRate)}% Resolved</span>
           </div>
           <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
-            <div class="rounded-lg bg-white p-2 border border-emerald-100"><span class="block text-slate-400">Total</span><span class="font-extrabold text-slate-900">${sWith.total}</span></div>
-            <div class="rounded-lg bg-white p-2 border border-emerald-100"><span class="block text-slate-400">Calls</span><span class="font-extrabold text-slate-900">${sWith.calls}</span></div>
-            <div class="rounded-lg bg-white p-2 border border-emerald-100"><span class="block text-slate-400">Visits</span><span class="font-extrabold text-slate-900">${sWith.visits}</span></div>
+            <div class="rounded-lg bg-white p-2 border border-emerald-100"><span class="block text-slate-400">Total</span><span class="font-extrabold text-slate-900">${escHtml(sWith.total)}</span></div>
+            <div class="rounded-lg bg-white p-2 border border-emerald-100"><span class="block text-slate-400">Calls</span><span class="font-extrabold text-slate-900">${escHtml(sWith.calls)}</span></div>
+            <div class="rounded-lg bg-white p-2 border border-emerald-100"><span class="block text-slate-400">Visits</span><span class="font-extrabold text-slate-900">${escHtml(sWith.visits)}</span></div>
           </div>
         </div>
         <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-rose-900">After Airtime Stopped</span>
-            <span class="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">${sNo.resRate}% Resolved</span>
+            <span class="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">${escHtml(sNo.resRate)}% Resolved</span>
           </div>
           <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
-            <div class="rounded-lg bg-white p-2 border border-rose-100"><span class="block text-slate-400">Total</span><span class="font-extrabold text-slate-900">${sNo.total}</span></div>
-            <div class="rounded-lg bg-white p-2 border border-rose-100"><span class="block text-slate-400">Calls</span><span class="font-extrabold text-slate-900">${sNo.calls}</span></div>
-            <div class="rounded-lg bg-white p-2 border border-rose-100"><span class="block text-slate-400">Visits</span><span class="font-extrabold text-slate-900">${sNo.visits}</span></div>
+            <div class="rounded-lg bg-white p-2 border border-rose-100"><span class="block text-slate-400">Total</span><span class="font-extrabold text-slate-900">${escHtml(sNo.total)}</span></div>
+            <div class="rounded-lg bg-white p-2 border border-rose-100"><span class="block text-slate-400">Calls</span><span class="font-extrabold text-slate-900">${escHtml(sNo.calls)}</span></div>
+            <div class="rounded-lg bg-white p-2 border border-rose-100"><span class="block text-slate-400">Visits</span><span class="font-extrabold text-slate-900">${escHtml(sNo.visits)}</span></div>
           </div>
         </div>
       `;
@@ -7041,8 +7043,8 @@ function getFilteredRecords(ignoreWeek = false) {
               ${stampLine(item, 'Resolved')}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-toggle-fu="${item.id}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">${item.status === 'Resolved' ? 'Reopen' : 'Mark Resolved'}</button>
-              <button type="button" data-del-fu="${item.id}" class="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50">Delete</button>
+              <button type="button" data-toggle-fu="${escHtml(item.id)}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">${item.status === 'Resolved' ? 'Reopen' : 'Mark Resolved'}</button>
+              <button type="button" data-del-fu="${escHtml(item.id)}" class="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50">Delete</button>
             </div>
           </div>
         `;
@@ -7084,7 +7086,7 @@ function getFilteredRecords(ignoreWeek = false) {
             badge = `<span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Active (${diffDays}d left)</span>`;
           }
           const actHtml = isSup
-            ? `<button type="button" data-pb-renew="${b.id}" class="rounded bg-teal-50 px-2 py-1 text-[10px] font-bold text-teal-800 hover:bg-teal-100 mr-1">+30d</button><button type="button" data-pb-del="${b.id}" class="rounded bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>`
+            ? `<button type="button" data-pb-renew="${escHtml(b.id)}" class="rounded bg-teal-50 px-2 py-1 text-[10px] font-bold text-teal-800 hover:bg-teal-100 mr-1">+30d</button><button type="button" data-pb-del="${escHtml(b.id)}" class="rounded bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>`
             : '<span class="text-[10px] text-slate-400">View only</span>';
           return `<tr class="hover:bg-slate-50/70">
             <td class="px-3 py-2 font-bold text-slate-900">${escHtml(b.partner)}${stampLine(b)}</td>
@@ -7141,7 +7143,7 @@ function getFilteredRecords(ignoreWeek = false) {
                 ${m.scope ? `<span class="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600">${escHtml(m.scope)}</span>` : ''}
               </div>
               <div class="flex items-center gap-2">
-                                <button type="button" data-mm-del="${m.id}" class="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>
+                                <button type="button" data-mm-del="${escHtml(m.id)}" class="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>
               </div>
             </div>
             ${stampLine(m)}
@@ -7188,8 +7190,8 @@ function getFilteredRecords(ignoreWeek = false) {
               <div class="flex items-center gap-1.5 shrink-0">
                 ${isLocked
                   ? '<span class="inline-flex items-center gap-1 rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600"><i data-lucide="lock" class="h-3 w-3"></i> Locked</span>'
-                  : `<button type="button" data-edit-sec="${item.id}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Edit Note</button>
-                     <button type="button" data-done-sec="${item.id}" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Mark Completed</button>`
+                  : `<button type="button" data-edit-sec="${escHtml(item.id)}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Edit Note</button>
+                     <button type="button" data-done-sec="${escHtml(item.id)}" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Mark Completed</button>`
                 }
               </div>
             </div>
@@ -7264,8 +7266,8 @@ function getFilteredRecords(ignoreWeek = false) {
               <div class="flex items-center gap-1.5 shrink-0">
                 ${isLocked
                   ? '<span class="inline-flex items-center gap-1 rounded-lg bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600"><i data-lucide="lock" class="h-3 w-3"></i> Locked</span>'
-                  : `<button type="button" data-edit-sq="${item.id}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
-                     <button type="button" data-done-sq="${item.id}" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Mark Completed</button>`
+                  : `<button type="button" data-edit-sq="${escHtml(item.id)}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
+                     <button type="button" data-done-sq="${escHtml(item.id)}" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Mark Completed</button>`
                 }
               </div>
             </div>
@@ -8606,14 +8608,14 @@ function getFilteredRecords(ignoreWeek = false) {
 
         if (targetWeek && devName && state.records.some(r => r.week_label === targetWeek && r.Facility_Name === facName && r.device_name === devName)) {
           warnings.push(currentEntryMode === 'daily'
-            ? `Will update the existing record for ${devName} in ${targetWeek}.`
-            : `A record for ${devName} in ${targetWeek} already exists — submitting will overwrite it.`);
+            ? `Will update the existing record for ${escHtml(devName)} in ${escHtml(targetWeek)}.`
+            : `A record for ${escHtml(devName)} in ${escHtml(targetWeek)} already exists — submitting will overwrite it.`);
         }
 
         box.classList.remove('hidden', 'border-rose-200', 'bg-rose-50', 'text-rose-800', 'border-amber-200', 'bg-amber-50', 'text-amber-800', 'border-emerald-200', 'bg-emerald-50', 'text-emerald-800');
         if (errors.length) {
           box.classList.add('border-rose-200', 'bg-rose-50', 'text-rose-800');
-          box.innerHTML = `<strong>Validation Failed (${errors.length} issue${errors.length > 1 ? 's' : ''}):</strong><ul class="list-disc pl-4 mt-1 space-y-0.5">${errors.map(err => `<li>${err}</li>`).join('')}</ul>`;
+          box.innerHTML = `<strong>Validation Failed (${errors.length} issue${errors.length > 1 ? 's' : ''}):</strong><ul class="list-disc pl-4 mt-1 space-y-0.5">${errors.map(err => `<li>${escHtml(err)}</li>`).join('')}</ul>`;
           return false;
         }
         if (warnings.length) {
@@ -9195,7 +9197,7 @@ function getFilteredRecords(ignoreWeek = false) {
             const checked = idx === weeks.length - 1 ? 'checked' : '';
             return `<label class="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1.5 cursor-pointer hover:bg-teal-50">
               <input type="checkbox" class="xlsx-week-cb rounded text-teal-600" value="${idx}" ${checked} />
-              <span class="font-semibold text-slate-800 truncate">${w.week_label}</span>
+              <span class="font-semibold text-slate-800 truncate">${escHtml(w.week_label)}</span>
               <span class="ml-auto rounded bg-teal-100 px-1.5 py-0.5 text-[9px] font-bold text-teal-800">${tags}</span>
             </label>`;
           }).join('');
@@ -9985,10 +9987,10 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
             <div>
               <h2 class="text-lg font-extrabold text-slate-900">Open mSupply Monitor Dashboard — Summary Report</h2>
               <p class="text-xs text-slate-500">Ministry of Health, Government of Sierra Leone &bull; Generated ${nowStr}</p>
-              <p class="text-[11px] font-medium text-teal-700 mt-1">${filterScope}</p>
+              <p class="text-[11px] font-medium text-teal-700 mt-1">${escHtml(filterScope)}</p>
             </div>
             <div class="text-right text-xs text-slate-500">
-              <span class="block font-semibold text-slate-800">Prepared by: ${user ? user.displayName : 'Supervisor'}</span>
+              <span class="block font-semibold text-slate-800">Prepared by: ${user ? escHtml(user.displayName) : 'Supervisor'}</span>
               <span>${filtered.length} dispensary records included</span>
             </div>
           </div>
@@ -10019,9 +10021,9 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
           <div class="rounded-xl border border-slate-200 p-3.5 space-y-2">
             <h3 class="text-xs font-bold uppercase tracking-wide text-slate-700">Hub Operations &amp; Airtime Impact</h3>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div><span class="text-slate-400 block text-[10px]">Next Review Meeting</span><span class="font-semibold">${ops.nextReviewMeetingDate || 'TBD'}</span></div>
-              <div><span class="text-slate-400 block text-[10px]">Next Data Bundle</span><span class="font-semibold">${ops.nextBundleDate || 'TBD'} (${ops.bundleStatus})</span></div>
-              <div><span class="text-slate-400 block text-[10px]">Open Follow-Ups / Queries</span><span class="font-semibold">${openFu} open / ${ops.supportQueriesThisWeek} queries</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Next Review Meeting</span><span class="font-semibold">${escHtml(ops.nextReviewMeetingDate || 'TBD')}</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Next Data Bundle</span><span class="font-semibold">${escHtml(ops.nextBundleDate || 'TBD')} (${escHtml(ops.bundleStatus)})</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Open Follow-Ups / Queries</span><span class="font-semibold">${openFu} open / ${escHtml(ops.supportQueriesThisWeek)} queries</span></div>
               <div><span class="text-slate-400 block text-[10px]">Airtime Impact</span><span class="font-semibold">${withRate}% &rarr; ${noRate}% resolved</span></div>
             </div>
           </div>
@@ -10043,10 +10045,10 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
                 <tbody class="divide-y divide-slate-100">
                   ${facilities.map(f => `
                     <tr>
-                      <td class="px-3 py-1.5 font-semibold text-slate-900">${f.name}</td>
-                      <td class="px-2 py-1.5 text-slate-500">${f.region}</td>
-                      <td class="px-2 py-1.5">${f.lastStocktakeWeek || 'Not recorded (4 wks)'}</td>
-                      <td class="px-2 py-1.5 text-right font-semibold">${f.perfScore}/100</td>
+                      <td class="px-3 py-1.5 font-semibold text-slate-900">${escHtml(f.name)}</td>
+                      <td class="px-2 py-1.5 text-slate-500">${escHtml(f.region)}</td>
+                      <td class="px-2 py-1.5">${escHtml(f.lastStocktakeWeek || 'Not recorded (4 wks)')}</td>
+                      <td class="px-2 py-1.5 text-right font-semibold">${escHtml(f.perfScore)}/100</td>
                       <td class="px-2 py-1.5 text-right">${f.avgSync.toFixed(1)}/7d</td>
                       <td class="px-3 py-1.5 text-right font-bold">${f.totalRx.toLocaleString()}</td>
                     </tr>
@@ -10199,7 +10201,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         const curChar = getAssignedCharacter(u);
         const hasPhoto = Boolean(store[key]?.photo);
         grid.innerHTML = FUN_AVATARS.map(a => `
-          <button type="button" data-pick-char="${a.id}" class="h-11 w-11 rounded-full overflow-hidden border-2 flex items-center justify-center transition ${!hasPhoto && curChar === a.id ? 'border-teal-600 ring-2 ring-teal-300 scale-105' : 'border-slate-200 hover:scale-105'}">${a.svg}</button>
+          <button type="button" data-pick-char="${escHtml(a.id)}" class="h-11 w-11 rounded-full overflow-hidden border-2 flex items-center justify-center transition ${!hasPhoto && curChar === a.id ? 'border-teal-600 ring-2 ring-teal-300 scale-105' : 'border-slate-200 hover:scale-105'}">${a.svg}</button>
         `).join('');
         grid.querySelectorAll('[data-pick-char]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -10433,10 +10435,10 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         resultsEl.innerHTML = items.slice(0, 14).map((it, idx) => `
           <button type="button" data-gs-idx="${idx}" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-slate-50 transition">
             <div class="min-w-0">
-              <div class="truncate text-xs font-bold text-slate-900">${it.title}</div>
-              <div class="truncate text-[11px] text-slate-500">${it.sub}</div>
+              <div class="truncate text-xs font-bold text-slate-900">${escHtml(it.title)}</div>
+              <div class="truncate text-[11px] text-slate-500">${escHtml(it.sub)}</div>
             </div>
-            <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">${it.kind}</span>
+            <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">${escHtml(it.kind)}</span>
           </button>
         `).join('');
         resultsEl.classList.remove('hidden');
@@ -10536,9 +10538,9 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
           const brkEl = document.getElementById('rolloutBreakdownList');
           if (brkEl) {
             brkEl.innerHTML = `
-              <div class="flex items-start gap-2"><span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-xs bg-[#25833b]"></span><span><strong>Complete (${groups['Rollout complete'].length}):</strong> ${groups['Rollout complete'].join(', ') || 'None'}</span></div>
-              <div class="flex items-start gap-2"><span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-xs bg-[#d99a1a]"></span><span><strong>Ongoing (${groups['Rollout ongoing'].length}):</strong> ${groups['Rollout ongoing'].join(', ') || 'None'}</span></div>
-              <div class="flex items-start gap-2"><span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-xs bg-[#c54040]"></span><span><strong>Yet to be completed (${groups['Yet to be completed'].length}):</strong> ${groups['Yet to be completed'].join(', ') || 'None'}</span></div>
+              <div class="flex items-start gap-2"><span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-xs bg-[#25833b]"></span><span><strong>Complete (${groups['Rollout complete'].length}):</strong> ${escHtml(groups['Rollout complete'].join(', ') || 'None')}</span></div>
+              <div class="flex items-start gap-2"><span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-xs bg-[#d99a1a]"></span><span><strong>Ongoing (${groups['Rollout ongoing'].length}):</strong> ${escHtml(groups['Rollout ongoing'].join(', ') || 'None')}</span></div>
+              <div class="flex items-start gap-2"><span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-xs bg-[#c54040]"></span><span><strong>Yet to be completed (${groups['Yet to be completed'].length}):</strong> ${escHtml(groups['Yet to be completed'].join(', ') || 'None')}</span></div>
             `;
           }
           if (edWrap) {
@@ -10549,7 +10551,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
 
         if (edDist) {
           const allMapDists = [...svg.querySelectorAll('.rollout-district-path')].map(p => p.getAttribute('data-district')).sort();
-          edDist.innerHTML = allMapDists.map(d => `<option value="${d}">${d}</option>`).join('');
+          edDist.innerHTML = allMapDists.map(d => `<option value="${escHtml(d)}">${escHtml(d)}</option>`).join('');
           edDist.addEventListener('change', () => {
             const dName = edDist.value;
             const p = [...svg.querySelectorAll('.rollout-district-path')].find(x => x.getAttribute('data-district') === dName);
@@ -10796,7 +10798,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
             const file = inp.files && inp.files[0];
             if (file) {
               badge.title = file.name;
-              badge.innerHTML = `<span class="shrink-0 text-emerald-600">✓</span><span class="truncate">${shortName(file.name)}</span><span class="ml-auto shrink-0 font-normal text-emerald-700">${fmtSize(file.size)}</span>`;
+              badge.innerHTML = `<span class="shrink-0 text-emerald-600">✓</span><span class="truncate">${escHtml(shortName(file.name))}</span><span class="ml-auto shrink-0 font-normal text-emerald-700">${fmtSize(file.size)}</span>`;
               badge.classList.remove('hidden');
               badge.classList.add('flex');
               if (wrap && wrap.tagName === 'LABEL') {
@@ -10851,7 +10853,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
           weeks.sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b));
         }
         weekSel.innerHTML = weeks.length
-          ? weeks.map(w => `<option value="${w}">${w}</option>`).join('')
+          ? weeks.map(w => `<option value="${escHtml(w)}">${escHtml(w)}</option>`).join('')
           : '<option value="">No weeks loaded</option>';
         if (weeks.length) weekSel.value = weeks[weeks.length - 1];
         typeSel.value = 'Hospital';
