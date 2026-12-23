@@ -10,6 +10,122 @@
   <meta name="apple-mobile-web-app-title" content="mSupply Monitor" />
   <title>Open mSupply Monitor Dashboard — Fulfillment, Stock-Take &amp; Rx Time-Series</title>
   <script>
+// Official dispensary register used across the dashboard. Add or remove names here.
+const WA_SITE_REGISTER = [
+  "Bai Bureh HIV/AIDS Dispensary",
+  "Bai Bureh Pharmacy Dispensary",
+  "Bai Bureh TB Dispensary",
+  "Bo_HIV/AIDS Dispensary",
+  "Bo_Maternity Dispensary",
+  "Bo_Pediatric Dispensary",
+  "Bonthe HIV/AIDS Dispensary",
+  "Bonthe Main Pharmacy Dispensary",
+  "Bonthe TB Dispensary",
+  "Emergency Main Dispensary",
+  "JMB HIV/AIDS Dispensary",
+  "JMB Hospital Pharmacy Dispensary",
+  "JMB Main Pharmacy Dispensary",
+  "Jui Cost Recovery Dispensary",
+  "Jui FHC Dispensary",
+  "Jui HIV/AIDS Dispensary",
+  "Kabala HIV/AIDS Dispensary",
+  "Kabala Pharmacy Dispensary",
+  "Kabala TB Dispensary",
+  "Kailahun HIV/AIDS Dispensary",
+  "Kailahun Main Pharmacy Dispensary",
+  "Kailahun TB Dispensary",
+  "Kambia_HIV Dispensary",
+  "Kambia_Pharmacy Dispensary",
+  "Kambia_TB Dispensary",
+  "Kenema_HIV Dispensary",
+  "Kenema_Maternity Dispensary",
+  "Kenema_Out-patient Dispensary",
+  "Koidu_Maternity Dispensary",
+  "Koidu_Out-Patient Dispensary",
+  "Kono_Koidu HIV Dispensary",
+  "Lakka HIV/AIDS Dispensary",
+  "Lakka Pharmacy Dispensary",
+  "Lakka TB Dispensary",
+  "Lion Heart HIV/AIDS Dispensary",
+  "Lion Heart Main Pharmacy Dispensary",
+  "Lion Heart TB Dispensary",
+  "Lumely Main Pharmacy Dispensary",
+  "Lumley HIV/AIDS Dispensary",
+  "Lumley TB Dispensary",
+  "Lungi HIV/AIDS Dispensary",
+  "Lungi Main Pharmacy Dispensary",
+  "Lungi TB Dispensary",
+  "Macauley HIV/AIDS Dispensary",
+  "Macauley Main Pharmacy Dispensary",
+  "Magburaka HIV/AIDS Dispensary",
+  "Magburaka Main Pharmacy Dispensary",
+  "Magburaka TB Dispensary",
+  "Makeni_HIV Dispensary",
+  "Makeni_Pharmacy Dispensary",
+  "Makeni_TB Dispensary",
+  "Masanga HIV/AIDS Dispensary",
+  "Masanga Main Pharmacy Dispensary",
+  "Masanga TB Dispensary",
+  "Mattru UBC Cost Recovery Dispensary",
+  "Mattru UBC FHC Dispensary",
+  "Mattru UBC HIV/AIDS Dispensary",
+  "Mattru UBC TB Dispensary",
+  "Moyamba HIV/AIDS Dispensary",
+  "Moyamba Main Hospital Dispensary",
+  "Moyamba TB Dispensary",
+  "Ola During HIV/AIDS Dispensary",
+  "Ola During Resus/Emergency Dispensary",
+  "Ola During SCBU Dispensary",
+  "Ola_During Pharmacy Dispensing",
+  "Panguma HIV/AIDS Dispensary",
+  "Panguma Main Pharmacy Dispensary",
+  "Panguma TB Dispensary",
+  "PCMH HIV/AIDS Dispensary",
+  "PCMH IPC Dispensary",
+  "PCMH Pharmacy Dispensary",
+  "Port Loko_FHC_Pharmacy Dispensary",
+  "Port Loko_HIV Dispensary",
+  "Port Loko_TB Dispensary",
+  "Pujehun HIV Dispensary",
+  "Pujehun_Maternity_Dispensing",
+  "Pujehun_Outpatient_Dispensing",
+  "WAU-Rokupa_FHC Dispensary",
+  "WAU-Rokupa_HIV Dispensary",
+  "WAU_34 HIV/AIDS Dispensary",
+  "WAU_34 Pediatric Dispensary",
+  "WAU_34 Pharmacy Dispensary",
+  "WAU_Connaught Chest Clinic Dispensary",
+  "WAU_Connaught Emergency Dispensary",
+  "WAU_Connaught HIV Dispensary",
+  "WAU_Kingharman _HIV/AIDS Dispensary",
+  "WAU_Kingharman_Anti Natal Dispensary",
+  "WAU_Kingharman_Pharmacy Dispensary",
+  "WAU_Rokupa_TB/Leprosy Dispensary",
+  "WAU_SLPTH_Children's Dispensary",
+  "WAU_SLPTH_Laboratory Dispensary",
+  "WAU_SLPTH_Pharmacy Dispensary",
+  "Wesleyan HIV/AIDS Dispensary",
+  "Wesleyan Main Pharmacy Dispensary",
+  "Wesleyan TB Dispensary",
+  "Magburaka Maternity Dispensary",
+  "Ola During FHC Pharmacy Dispensary",
+  "PCMH Reproductive Health Dispensary"
+];
+// Other names the same site has appeared under
+const WA_SITE_ALIASES = {
+  'Kingharman Pharmacy Dispensary': 'WAU_Kingharman_Pharmacy Dispensary',
+  'SLPTH Pharmacy Dispensary': 'WAU_SLPTH_Pharmacy Dispensary'
+};
+// The WAU prefix is ignored: older weeks record the same sites without it
+const waKey = n => String(n || '').trim().replace(/^wau[\s_-]*/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const waRegisterByKey = new Map(WA_SITE_REGISTER.map(n => [waKey(n), n]));
+Object.entries(WA_SITE_ALIASES).forEach(([alias, name]) => waRegisterByKey.set(waKey(alias), name));
+// The one rule for what counts as a dispensary, used by every screen and report
+const isDispensarySite = r => String(r.Facility_Type || '').trim().toLowerCase() === 'hospital' && /dispens(ary|ing)/i.test(String(r.device_name || ''));
+const dispensaryName = n => waRegisterByKey.get(waKey(n)) || n;
+const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r, device_name: dispensaryName(r.device_name) }));
+</script>
+<script>
   // Shows typed or imported text as text, never as page code
   function escHtml(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4310,7 +4426,7 @@
         if (rf.sites.length) {
           const isHiv = r.hiv_site === 'Yes';
           const isTb = r.tb_site ? r.tb_site === 'Yes' : /\btb\b/i.test(r.device_name || '');
-          const isDisp = /dispensary|dispensing|ola during/i.test(r.device_name || '');
+          const isDisp = isDispensarySite(r);
           const matchSite = rf.sites.some(s => (s === 'HIV' && isHiv) || (s === 'TB' && isTb) || (s === 'NON_HIV_TB' && !isHiv && !isTb) || (s === 'DISPENSARY' && isDisp));
           if (!matchSite) return false;
         }
@@ -4362,13 +4478,16 @@ function getActivePeriodSummary(filtered) {
     }
 
     function buildReportDataset() {
-      const filtered = getReportFilteredRecords();
+      let filtered = getReportFilteredRecords();
       const periodStr = getActivePeriodSummary(filtered);
       const rType = state.reportType || 'kpi';
 
       if (rType === 'kpi') {
         const dispSiteMode = (state.reportFilters.sites || []).includes('DISPENSARY');
         const byFac = !dispSiteMode && (state.reportKpiGroupBy || 'dispensary') === 'facility';
+        // Dispensary level: dispensaries only, unless the type filter leaves out hospitals
+        const types = state.reportFilters.facilityTypes || [];
+        if (!byFac && (!types.length || types.includes('Hospital'))) filtered = toDispensaryRows(filtered);
         const grouped = new Map();
         for (const r of filtered) {
           const key = byFac ? (r.Facility_Name || 'Unknown') : `${r.Facility_Name}||${r.device_name}`;
@@ -4926,14 +5045,14 @@ function getFilteredRecords(ignoreWeek = false) {
         if (state.filters.sites.length) {
           const isHiv = r.hiv_site === 'Yes';
           const isTb = r.tb_site ? r.tb_site === 'Yes' : /\btb\b/i.test(r.device_name || '');
-          const isDisp = /dispensary|dispensing|ola during/i.test(r.device_name || '');
+          const isDisp = isDispensarySite(r);
           const matchSite = state.filters.sites.some(s =>
             (s === 'HIV' && isHiv) || (s === 'TB' && isTb) || (s === 'NON_HIV_TB' && !isHiv && !isTb) || (s === 'DISPENSARY' && isDisp)
           );
           if (!matchSite) return false;
         }
         return true;
-      }).map(r => {
+      }).map(r => state.filters.sites.includes('DISPENSARY') && isDispensarySite(r) ? { ...r, device_name: dispensaryName(r.device_name) } : r).map(r => {
         if (!ignoreWeek && state.filters.periodType === 'day' && state.filters.specificDate) {
           const recStart = parseWeekStartDmy(r.week_start);
           const targetD = new Date(state.filters.specificDate + 'T00:00:00');
@@ -5379,7 +5498,7 @@ function getFilteredRecords(ignoreWeek = false) {
       if (ovSyncCmpWrap) ovSyncCmpWrap.classList.toggle('hidden', ovSyncMode !== 'compare');
       if (ovSyncSngWrap) ovSyncSngWrap.classList.toggle('hidden', ovSyncMode !== 'single');
 
-      const syncDispAll = computeFacilityMetrics(allWeeksFiltered, true).sort((a, b) => b.avgSync - a.avgSync || b.totalRx - a.totalRx);
+      const syncDispAll = computeFacilityMetrics(toDispensaryRows(allWeeksFiltered), true).sort((a, b) => b.avgSync - a.avgSync || b.totalRx - a.totalRx);
       const cmpSel = document.getElementById('ovSyncTsCompareSel');
       const sngSel = document.getElementById('ovSyncTsSingleSel');
       if (cmpSel && cmpSel.options.length !== syncDispAll.length) {
@@ -5852,6 +5971,7 @@ function getFilteredRecords(ignoreWeek = false) {
       const groupBy = document.getElementById('scorecardGroupBy')?.value || 'district';
       const colEl = document.getElementById('scorecardEntityCol');
       if (colEl) colEl.textContent = groupBy === 'dispensary' ? 'Dispensary Site & Parent Hospital' : (groupBy === 'facility' ? 'Facility & Location' : 'District / Group');
+      if (groupBy === 'dispensary') filteredRecords = toDispensaryRows(filteredRecords);
       const q = (state.facilitySearch || '').trim().toLowerCase();
       const groups = new Map();
       for (const r of filteredRecords) {
@@ -6289,7 +6409,7 @@ function getFilteredRecords(ignoreWeek = false) {
       if (agF === 'OVERDUE_SYNC') agList = agList.filter(x => x.ds !== null && x.ds > 7).sort((a, b) => (b.ds ?? -1) - (a.ds ?? -1));
       else if (agF === 'OVERDUE_ST') agList = agList.filter(x => x.dst === null || x.dst > 30).sort((a, b) => (b.dst ?? 9999) - (a.dst ?? 9999));
       else if (agF === 'CUST_REQ') agList = agList.filter(x => (x.cr || 0) > 0 || x.dcr !== null).sort((a, b) => (b.cr || 0) - (a.cr || 0) || (a.dcr ?? 999) - (b.dcr ?? 999));
-      else if (agF === 'DISP') agList = agList.filter(x => (x.t || '').toLowerCase() === 'dispensary').sort((a, b) => (b.ds ?? -1) - (a.ds ?? -1));
+      else if (agF === 'DISP') agList = agList.filter(x => waRegisterByKey.has(waKey(x.s))).map(x => ({ ...x, s: dispensaryName(x.s) })).sort((a, b) => (b.ds ?? -1) - (a.ds ?? -1));
       else if (agF === 'STORE') agList = agList.filter(x => (x.t || '').toLowerCase() === 'store').sort((a, b) => (b.ds ?? -1) - (a.ds ?? -1));
       else agList = [...agList].sort((a, b) => (b.ds ?? -1) - (a.ds ?? -1));
 
@@ -10883,116 +11003,6 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         return /training|test.?device|demo/i.test(String(name || ''));
       };
 
-      // Official dispensary register for the weekly report. Add or remove names here.
-      const WA_SITE_REGISTER = [
-        "Bai Bureh HIV/AIDS Dispensary",
-        "Bai Bureh Pharmacy Dispensary",
-        "Bai Bureh TB Dispensary",
-        "Bo_HIV/AIDS Dispensary",
-        "Bo_Maternity Dispensary",
-        "Bo_Pediatric Dispensary",
-        "Bonthe HIV/AIDS Dispensary",
-        "Bonthe Main Pharmacy Dispensary",
-        "Bonthe TB Dispensary",
-        "Emergency Main Dispensary",
-        "JMB HIV/AIDS Dispensary",
-        "JMB Hospital Pharmacy Dispensary",
-        "JMB Main Pharmacy Dispensary",
-        "Jui Cost Recovery Dispensary",
-        "Jui FHC Dispensary",
-        "Jui HIV/AIDS Dispensary",
-        "Kabala HIV/AIDS Dispensary",
-        "Kabala Pharmacy Dispensary",
-        "Kabala TB Dispensary",
-        "Kailahun HIV/AIDS Dispensary",
-        "Kailahun Main Pharmacy Dispensary",
-        "Kailahun TB Dispensary",
-        "Kambia_HIV Dispensary",
-        "Kambia_Pharmacy Dispensary",
-        "Kambia_TB Dispensary",
-        "Kenema_HIV Dispensary",
-        "Kenema_Maternity Dispensary",
-        "Kenema_Out-patient Dispensary",
-        "Koidu_Maternity Dispensary",
-        "Koidu_Out-Patient Dispensary",
-        "Kono_Koidu HIV Dispensary",
-        "Lakka HIV/AIDS Dispensary",
-        "Lakka Pharmacy Dispensary",
-        "Lakka TB Dispensary",
-        "Lion Heart HIV/AIDS Dispensary",
-        "Lion Heart Main Pharmacy Dispensary",
-        "Lion Heart TB Dispensary",
-        "Lumely Main Pharmacy Dispensary",
-        "Lumley HIV/AIDS Dispensary",
-        "Lumley TB Dispensary",
-        "Lungi HIV/AIDS Dispensary",
-        "Lungi Main Pharmacy Dispensary",
-        "Lungi TB Dispensary",
-        "Macauley HIV/AIDS Dispensary",
-        "Macauley Main Pharmacy Dispensary",
-        "Magburaka HIV/AIDS Dispensary",
-        "Magburaka Main Pharmacy Dispensary",
-        "Magburaka TB Dispensary",
-        "Makeni_HIV Dispensary",
-        "Makeni_Pharmacy Dispensary",
-        "Makeni_TB Dispensary",
-        "Masanga HIV/AIDS Dispensary",
-        "Masanga Main Pharmacy Dispensary",
-        "Masanga TB Dispensary",
-        "Mattru UBC Cost Recovery Dispensary",
-        "Mattru UBC FHC Dispensary",
-        "Mattru UBC HIV/AIDS Dispensary",
-        "Mattru UBC TB Dispensary",
-        "Moyamba HIV/AIDS Dispensary",
-        "Moyamba Main Hospital Dispensary",
-        "Moyamba TB Dispensary",
-        "Ola During HIV/AIDS Dispensary",
-        "Ola During Resus/Emergency Dispensary",
-        "Ola During SCBU Dispensary",
-        "Ola_During Pharmacy Dispensing",
-        "Panguma HIV/AIDS Dispensary",
-        "Panguma Main Pharmacy Dispensary",
-        "Panguma TB Dispensary",
-        "PCMH HIV/AIDS Dispensary",
-        "PCMH IPC Dispensary",
-        "PCMH Pharmacy Dispensary",
-        "Port Loko_FHC_Pharmacy Dispensary",
-        "Port Loko_HIV Dispensary",
-        "Port Loko_TB Dispensary",
-        "Pujehun HIV Dispensary",
-        "Pujehun_Maternity_Dispensing",
-        "Pujehun_Outpatient_Dispensing",
-        "WAU-Rokupa_FHC Dispensary",
-        "WAU-Rokupa_HIV Dispensary",
-        "WAU_34 HIV/AIDS Dispensary",
-        "WAU_34 Pediatric Dispensary",
-        "WAU_34 Pharmacy Dispensary",
-        "WAU_Connaught Chest Clinic Dispensary",
-        "WAU_Connaught Emergency Dispensary",
-        "WAU_Connaught HIV Dispensary",
-        "WAU_Kingharman _HIV/AIDS Dispensary",
-        "WAU_Kingharman_Anti Natal Dispensary",
-        "WAU_Kingharman_Pharmacy Dispensary",
-        "WAU_Rokupa_TB/Leprosy Dispensary",
-        "WAU_SLPTH_Children's Dispensary",
-        "WAU_SLPTH_Laboratory Dispensary",
-        "WAU_SLPTH_Pharmacy Dispensary",
-        "Wesleyan HIV/AIDS Dispensary",
-        "Wesleyan Main Pharmacy Dispensary",
-        "Wesleyan TB Dispensary",
-        "Magburaka Maternity Dispensary",
-        "Ola During FHC Pharmacy Dispensary",
-        "PCMH Reproductive Health Dispensary"
-      ];
-      // Other names the same site has appeared under
-      const WA_SITE_ALIASES = {
-        'Kingharman Pharmacy Dispensary': 'WAU_Kingharman_Pharmacy Dispensary',
-        'SLPTH Pharmacy Dispensary': 'WAU_SLPTH_Pharmacy Dispensary'
-      };
-      // The WAU prefix is ignored: older weeks record the same sites without it
-      const waKey = n => String(n || '').trim().replace(/^wau[\s_-]*/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-      const waRegisterByKey = new Map(WA_SITE_REGISTER.map(n => [waKey(n), n]));
-      Object.entries(WA_SITE_ALIASES).forEach(([alias, name]) => waRegisterByKey.set(waKey(alias), name));
       let waNoData = [];
       let waUnlisted = [];
 
@@ -11013,8 +11023,8 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         return [...bySite.values()];
       }
 
-      function getScopedWaRows() {
-        const wk = weekSel.value;
+      function getScopedWaRows(week) {
+        const wk = week || weekSel.value;
         const ft = typeSel.value || 'DISP';
         const recs = (typeof state !== 'undefined' && Array.isArray(state.records)) ? state.records : [];
         waNoData = [];
@@ -11047,7 +11057,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         const unusedBlock = unused.length ? unused.join('\n') : 'None';
         const noRxBlock = syncNoRx.length ? syncNoRx.map(n => `*${n}*`).join('\n') : '_None_';
         const cycleNote = (ft === 'DISP' || ft === 'Hospital')
-          ? '_Note: Hospital dispensaries are replenished monthly/weekly. Please review the attached 3-page PDF for the KPI & MDM reports._'
+          ? '_Note: Hospital dispensaries are replenished monthly/weekly. Please review the attached PDF for the KPI & MDM reports._'
           : '_Note: PHUs (CHC, Clinic, CHP, MCHP) receive quarterly stock lasting 3–4 months, so zero weekly inbound invoices is expected within their cycle._';
 
         return [
@@ -11094,6 +11104,61 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         window.open(`https://wa.me/?text=${encodeURIComponent(preview.value)}`, '_blank');
       });
 
+      // Draws a chart off screen and returns it as an image for the PDF
+      function waChartImage(labels, datasets, yScale, type = 'line', extra = {}, size = [1540, 450]) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size[0];
+        canvas.height = size[1];
+        const chart = new Chart(canvas.getContext('2d'), {
+          type,
+          data: { labels, datasets },
+          options: {
+            ...extra,
+            responsive: false, animation: false, devicePixelRatio: 1,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 18, font: { size: 17 } } } },
+            scales: { y: { beginAtZero: true, ...yScale, ticks: { font: { size: 16 }, ...(yScale.ticks || {}) } }, x: { grid: { display: false }, ticks: { font: { size: 16 } } } }
+          }
+        });
+        const img = canvas.toDataURL('image/png');
+        chart.destroy();
+        return img;
+      }
+
+      // Two trend charts for the sites in this report, up to the selected week
+      function waTrendCharts() {
+        const order = typeof WEEK_ORDER !== 'undefined' ? WEEK_ORDER : [];
+        const present = new Set(state.records.map(r => r.week_label));
+        let weeks = order.filter(w => present.has(w));
+        const at = weeks.indexOf(weekSel.value);
+        weeks = at >= 0 ? weeks.slice(0, at + 1) : [weekSel.value];
+        const byWeek = weeks.map(w => getScopedWaRows(w));
+
+        const group = (nameOf, valueOf) => {
+          const m = new Map();
+          byWeek.forEach((list, i) => list.forEach(r => {
+            const name = nameOf(r);
+            if (!m.has(name)) m.set(name, { name, values: weeks.map(() => null), rx: 0 });
+            const g = m.get(name);
+            g.values[i] = valueOf(g.values[i] || 0, r);
+            g.rx += r.rx_count || 0;
+          }));
+          return [...m.values()];
+        };
+        const average = g => { const v = g.values.filter(x => x !== null); return v.reduce((a, b) => a + b, 0) / v.length; };
+        const topRx = group(r => r.Facility_Name || r.device_name, (sum, r) => sum + (r.rx_count || 0))
+          .sort((a, b) => b.rx - a.rx).slice(0, 5);
+        const topSync = group(r => r.device_name, (max, r) => Math.max(max, r.total_days_sync || 0))
+          .sort((a, b) => average(b) - average(a) || b.rx - a.rx).slice(0, 5);
+
+        const colors = ['#0f766e', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ef4444'];
+        const labels = weeks.map(w => (typeof WEEK_SHORT !== 'undefined' && WEEK_SHORT[w]) || w);
+        const lines = list => list.map((g, i) => ({ label: g.name, data: g.values, borderColor: colors[i], backgroundColor: colors[i], borderWidth: 3, pointRadius: 5, tension: 0 }));
+        return {
+          rx: waChartImage(labels, lines(topRx), {}),
+          sync: waChartImage(labels, lines(topSync), { max: 7, ticks: { stepSize: 1 } })
+        };
+      }
+
       document.getElementById('waDownloadPdfBtn')?.addEventListener('click', () => {
         if (!window.jspdf || !window.jspdf.jsPDF) {
           if (typeof showToast === 'function') showToast('PDF library still loading...');
@@ -11134,7 +11199,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
           head: [['Metric', 'Value', 'Notes']],
           body: [
             ['Total Dispensary Sites', String(totalSites), ft === 'ALL' ? 'All facility types' : ft === 'DISP' ? 'Dispensary sites only' : `${ft} sites only`],
-            ['Sites With Data', String(rows.length), waNoData.length ? `${waNoData.length} sites with no data (listed on page 2)` : 'All sites reported'],
+            ['Sites With Data', String(rows.length), waNoData.length ? `${waNoData.length} sites with no data (listed on page 3)` : 'All sites reported'],
             ['Synced >=1 Day', `${syncedCnt} (${Math.round((syncedCnt / rows.length) * 100)}%)`, `${rows.length - syncedCnt} sites with 0 sync days`],
             ['MDM Usage Tiers', `High: ${mdmH}  |  Med: ${mdmM}  |  Low: ${mdmL}`, 'High 6-7d, Med 4-5d, Low 0-3d'],
             ['Prescriptions / Outbound Shipments', totalRx.toLocaleString(), 'Total dispensing activity'],
@@ -11146,13 +11211,33 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         });
 
         let yChart = doc.lastAutoTable.finalY + 24;
-        const barC = document.getElementById('ovTopFacBarChart');
-        if (barC && barC.width > 0) {
-          try { doc.addImage(barC.toDataURL('image/png'), 'PNG', 32, yChart, 360, 175); } catch (e) {}
+        if (typeof Chart !== 'undefined') {
+          const tally = (keyOf, fields) => {
+            const m = {};
+            rows.forEach(r => { const k = keyOf(r) || 'Other'; m[k] = m[k] || fields.map(() => 0); fields.forEach((f, i) => { m[k][i] += r[f] || 0; }); });
+            return Object.entries(m).sort((x, y) => (y[1][0] + y[1][1]) - (x[1][0] + x[1][1]));
+          };
+          const bars = (data, names, cols) => names.map((label, i) => ({ label, data: data.map(d => d[1][i]), backgroundColor: cols[i] }));
+          const facs = tally(r => r.Facility_Name, ['rx_count', 'sup_inv']).slice(0, 8);
+          const regs = tally(r => r.Region, ['mdm_usage_days', 'total_days_sync']);
+          const facImg = waChartImage(facs.map(f => f[0].length > 26 ? f[0].slice(0, 24) + '...' : f[0]), bars(facs, ['Prescriptions', 'Inbound Invoices'], ['#0ea5e9', '#10b981']), {}, 'bar', {}, [800, 450]);
+          const regImg = waChartImage(regs.map(f => f[0]), bars(regs, ['MDM Active Days', 'Sync Days'], ['#0f766e', '#2563eb']), {}, 'bar', {}, [800, 450]);
+          const w = (pw - 79) / 2;
+          if (yChart + w * 450 / 800 < doc.internal.pageSize.getHeight()) {
+            doc.addImage(facImg, 'PNG', 32, yChart, w, w * 450 / 800);
+            doc.addImage(regImg, 'PNG', 47 + w, yChart, w, w * 450 / 800);
+          }
         }
-        const regC = document.getElementById('ovRegionColChart');
-        if (regC && regC.width > 0) {
-          try { doc.addImage(regC.toDataURL('image/png'), 'PNG', 415, yChart, 385, 175); } catch (e) {}
+
+        if (typeof Chart !== 'undefined') {
+          const trends = waTrendCharts();
+          getScopedWaRows(); // restore this week's no-data list
+          doc.addPage();
+          doc.setTextColor(6, 78, 59); doc.setFontSize(12); doc.setFont('helvetica', 'bold');
+          doc.text('Weekly Prescriptions Filled (Top 5 Facilities)', 32, 34);
+          doc.addImage(trends.rx, 'PNG', 32, 44, pw - 64, (pw - 64) * 450 / 1540);
+          doc.text('Time-Series Analysis: Days Sync (Line Graph)', 32, 310);
+          doc.addImage(trends.sync, 'PNG', 32, 320, pw - 64, (pw - 64) * 450 / 1540);
         }
 
         doc.addPage();
