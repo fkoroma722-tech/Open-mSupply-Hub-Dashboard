@@ -2641,7 +2641,7 @@
           </select>
         </div>
         <div>
-          <label for="editUserPassword" class="block text-[11px] font-semibold text-slate-700 mb-1">Password</label>
+          <label for="editUserPassword" class="block text-[11px] font-semibold text-slate-700 mb-1">Set new password (leave blank to keep current)</label>
           <div class="relative">
             <input id="editUserPassword" type="password" placeholder="Enter or update password" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 pr-12 text-xs text-slate-900" />
             <button type="button" id="toggleEditUserPwdBtn" class="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 hover:text-slate-900">Show</button>
@@ -3465,6 +3465,57 @@
       return all;
     }
 
+    // === Hub Operations cloud saving (follow-ups, device alerts, support queries) ===
+    const HUB_TABLES = {
+      followups: { table: 'hub_followups', toRow: x => ({ log_date: x.date || '', facility: x.facility || '', method: x.method || '', airtime: x.airtime || '', status: x.status || 'Open', outcome: x.outcome || '', created_by: x.by || null }) },
+      securityAlerts: { table: 'hub_security_alerts', toRow: x => ({ alert_date: x.date || '', facility: x.facility || '', event_type: x.eventType || '', status: x.status || 'Open', notes: x.notes || '' }) },
+      supportQueries: { table: 'hub_support_queries', toRow: x => ({ query_date: x.date || '', facility: x.facility || '', category: x.category || '', status: x.status || 'Open', details: x.details || '' }) }
+    };
+    let hubPushChain = Promise.resolve();
+
+    function markHubChanged(entry) {
+      if (entry.pending !== 'add') entry.pending = 'update';
+    }
+
+    // Sends unsaved entries one at a time. Anything that fails stays marked and is retried later.
+    function pushHubChanges() {
+      hubPushChain = hubPushChain.then(doPushHubChanges).catch(err => console.warn('Hub save error:', err));
+      return hubPushChain;
+    }
+
+    async function doPushHubChanges() {
+      if (!sbActive || !sbClient || !navigator.onLine) return;
+      let failure = '';
+      let changed = false;
+      for (const [key, cfg] of Object.entries(HUB_TABLES)) {
+        const waiting = (loadHubOps()[key] || []).filter(x => x.pending);
+        for (const item of waiting) {
+          const row = cfg.toRow(item);
+          const query = item.pending === 'add'
+            ? sbClient.from(cfg.table).insert(row).select('id')
+            : sbClient.from(cfg.table).update(row).eq('id', item.id).select('id');
+          const { data, error } = await query;
+          if (error) { failure = error.message; continue; }
+          const cur = loadHubOps();
+          const target = cur[key].find(x => x.id === item.id);
+          if (!target) continue;
+          if (!data || !data.length) {
+            failure = 'the database refused the change (it may already be Completed, or you may not have permission)';
+            delete target.pending;
+          } else {
+            const editedMeanwhile = JSON.stringify(cfg.toRow(target)) !== JSON.stringify(row);
+            target.id = data[0].id;
+            if (editedMeanwhile) target.pending = 'update'; else delete target.pending;
+          }
+          changed = true;
+          saveHubOps(cur, false);
+        }
+      }
+      if (changed && typeof renderHubOps === 'function') renderHubOps();
+      if (failure) showToast(`Not saved to database: ${failure}`);
+    }
+    window.addEventListener('online', () => { pushHubChanges(); });
+
     async function syncFromSupabase() {
       if (!sbActive || !sbClient || !navigator.onLine) {
         updateOfflineBadge();
@@ -3472,6 +3523,7 @@
       }
       try {
         await flushOfflineQueue();
+        await pushHubChanges();
 
         const winVal = document.getElementById('dbLoadWindow')?.value || '8';
         let recData = [];
@@ -3524,22 +3576,28 @@
           curOps.supportQueriesThisWeek = setRes.data.support_queries_this_week || 0;
         }
         if (!fuRes.error && fuRes.data) {
-          curOps.followups = fuRes.data.map(x => ({
+          const unsaved = (curOps.followups || []).filter(x => x.pending);
+          const cloud = fuRes.data.map(x => ({
             id: x.id, date: x.log_date, facility: x.facility, method: x.method,
             airtime: x.airtime, status: x.status, outcome: x.outcome, by: x.created_by
           }));
+          curOps.followups = unsaved.concat(cloud.filter(c => !unsaved.some(u => u.pending === 'update' && u.id === c.id)));
         }
         if (!secRes.error && secRes.data) {
-          curOps.securityAlerts = secRes.data.map(x => ({
+          const unsaved = (curOps.securityAlerts || []).filter(x => x.pending);
+          const cloud = secRes.data.map(x => ({
             id: x.id, date: x.alert_date, facility: x.facility, eventType: x.event_type,
             status: x.status, notes: x.notes
           }));
+          curOps.securityAlerts = unsaved.concat(cloud.filter(c => !unsaved.some(u => u.pending === 'update' && u.id === c.id)));
         }
         if (!sqRes.error && sqRes.data) {
-          curOps.supportQueries = sqRes.data.map(x => ({
+          const unsaved = (curOps.supportQueries || []).filter(x => x.pending);
+          const cloud = sqRes.data.map(x => ({
             id: x.id, date: x.query_date, facility: x.facility, category: x.category,
             status: x.status, details: x.details
           }));
+          curOps.supportQueries = unsaved.concat(cloud.filter(c => !unsaved.some(u => u.pending === 'update' && u.id === c.id)));
         }
         saveHubOps(curOps, false);
         populateFilterDropdowns();
@@ -6752,15 +6810,7 @@ function getFilteredRecords(ignoreWeek = false) {
         { id: 3, partner: 'Partners In Health (PIH)', districts: 'Kono', plan: '15 GB / Month', expiryDate: '2026-12-16', contact: 'Kono Supply Officer' }
       ],
       meetingMinutes: [],
-      followups: [
-        { id: 1, date: '2026-06-18', facility: 'Bo Government Hospital', method: 'Phone Call', airtime: 'With Airtime Allowance', status: 'Resolved', outcome: 'Called dispenser; resolved sync issue and confirmed 2 internal orders.', by: 'National Supervisor' },
-        { id: 2, date: '2026-06-20', facility: 'Makeni Government Hospital', method: 'Phone Call', airtime: 'With Airtime Allowance', status: 'Resolved', outcome: 'Phone follow-up completed; pharmacy resumed daily mSupply logging.', by: 'National Supervisor' },
-        { id: 3, date: '2026-06-24', facility: 'Port Loko Government Hospital', method: 'Site Visit', airtime: 'With Airtime Allowance', status: 'Resolved', outcome: 'On-site visit to FHC Pharmacy; trained staff on invoice matching.', by: 'MoHS Admin' },
-        { id: 4, date: '2026-07-02', facility: 'Kenema Government Hospital', method: 'Phone Call', airtime: 'After Airtime Stopped', status: 'Open', outcome: 'Delayed follow-up — no airtime allowance for direct call; sent brief message.', by: 'Facility Staff' },
-        { id: 5, date: '2026-07-05', facility: 'Kambia Government Hospital', method: 'Phone Call', airtime: 'After Airtime Stopped', status: 'Open', outcome: 'Could not complete call check-in after airtime stopped; device remains 0 sync.', by: 'National Supervisor' },
-        { id: 6, date: '2026-07-08', facility: 'Princess Christian Maternity Hospital', method: 'Site Visit', airtime: 'After Airtime Stopped', status: 'In Progress', outcome: 'Switched to physical visit for IPC dispensary; awaiting supplier invoice.', by: 'National Supervisor' },
-        { id: 7, date: '2026-07-10', facility: 'Rokupa Government Hospital', method: 'WhatsApp / SMS', airtime: 'After Airtime Stopped', status: 'Resolved', outcome: 'Followed up via Wi-Fi WhatsApp; HIV dispensary confirmed stock-take.', by: 'National Supervisor' }
-      ]
+      followups: []
     };
 
     function loadHubOps() {
@@ -6770,6 +6820,11 @@ function getFilteredRecords(ignoreWeek = false) {
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed.securityAlerts)) parsed.securityAlerts = [];
         if (!Array.isArray(parsed.supportQueries)) parsed.supportQueries = [];
+        // Drop the old built-in samples; keep and upload entries that only ever existed in this browser
+        if (Array.isArray(parsed.followups)) parsed.followups = parsed.followups.filter(x => !(x.id <= 7 && x.date < '2026-07-11'));
+        for (const list of [parsed.followups, parsed.securityAlerts]) {
+          (list || []).forEach(x => { if (x.id > 1e12 && !x.pending && !x.synced) x.pending = 'add'; });
+        }
         if (!Array.isArray(parsed.partnerBundles)) parsed.partnerBundles = structuredClone(DEFAULT_HUB_OPS.partnerBundles);
         if (!Array.isArray(parsed.meetingMinutes)) parsed.meetingMinutes = [];
         return parsed;
@@ -6788,7 +6843,8 @@ function getFilteredRecords(ignoreWeek = false) {
           next_bundle_date: data.nextBundleDate || '',
           bundle_status: data.bundleStatus || 'Active',
           support_queries_this_week: data.supportQueriesThisWeek || 0
-        }, { onConflict: 'id' }).then(() => {}).catch(() => {});
+        }, { onConflict: 'id' }).then(({ error }) => { if (error) showToast(`Schedule not saved to database: ${error.message}`); }).catch(() => {});
+        pushHubChanges();
       }
     }
 
@@ -6916,16 +6972,24 @@ function getFilteredRecords(ignoreWeek = false) {
         btn.addEventListener('click', () => {
           const cur = loadHubOps();
           const target = cur.followups.find(x => x.id === Number(btn.dataset.toggleFu));
-          if (target) target.status = target.status === 'Resolved' ? 'Open' : 'Resolved';
+          if (target) { target.status = target.status === 'Resolved' ? 'Open' : 'Resolved'; markHubChanged(target); }
           saveHubOps(cur);
           renderHubOps();
         });
       });
       listEl.querySelectorAll('[data-del-fu]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        if (sbActive && getSavedSession()?.role !== 'Supervisor') { btn.classList.add('hidden'); return; }
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.dataset.delFu);
+          const entry = loadHubOps().followups.find(x => x.id === id);
+          if (!entry) return;
+          if (sbActive && sbClient && entry.pending !== 'add') {
+            const { data, error } = await sbClient.from('hub_followups').delete().eq('id', id).select('id');
+            if (error || !data || !data.length) { showToast(`Delete failed: ${error ? error.message : 'not permitted, or already removed'}`); return; }
+          }
           const cur = loadHubOps();
-          cur.followups = cur.followups.filter(x => x.id !== Number(btn.dataset.delFu));
-          saveHubOps(cur);
+          cur.followups = cur.followups.filter(x => x.id !== id);
+          saveHubOps(cur, false);
           renderHubOps();
           showToast('Follow-up log entry deleted.');
         });
@@ -7084,6 +7148,7 @@ function getFilteredRecords(ignoreWeek = false) {
             const target = cur.securityAlerts.find(x => x.id === Number(btn.dataset.doneSec));
             if (target && target.status !== 'Completed') {
               target.status = 'Completed';
+              markHubChanged(target);
               saveHubOps(cur);
               renderHubOps();
               showToast('Alert marked Completed and locked for reporting.');
@@ -7109,9 +7174,7 @@ function getFilteredRecords(ignoreWeek = false) {
             }
             document.getElementById('secStatus').value = target.status;
             document.getElementById('secNotes').value = target.notes;
-            cur.securityAlerts = cur.securityAlerts.filter(x => x.id !== target.id);
-            saveHubOps(cur);
-            renderHubOps();
+            window.__editingAlertId = target.id;
             showToast('Loaded alert into form for editing.');
           });
         });
@@ -7160,6 +7223,7 @@ function getFilteredRecords(ignoreWeek = false) {
             const target = cur.supportQueries.find(x => x.id === Number(btn.dataset.doneSq));
             if (target && target.status !== 'Completed') {
               target.status = 'Completed';
+              markHubChanged(target);
               saveHubOps(cur);
               renderHubOps();
               showToast('Support query marked Completed and locked for reporting.');
@@ -7176,9 +7240,7 @@ function getFilteredRecords(ignoreWeek = false) {
             document.getElementById('sqCategory').value = target.category;
             document.getElementById('sqStatus').value = target.status;
             document.getElementById('sqDetails').value = target.details;
-            cur.supportQueries = cur.supportQueries.filter(x => x.id !== target.id);
-            saveHubOps(cur);
-            renderHubOps();
+            window.__editingQueryId = target.id;
             showToast('Loaded support query into form for editing.');
           });
         });
@@ -7607,6 +7669,7 @@ function getFilteredRecords(ignoreWeek = false) {
           return { recipients: '', smsRecipients: '', warnDays: 5, silentWeeks: 2, enabled: true, smsEnabled: true, smsGateway: 'device_sms' };
         }
       }
+      window.loadAlertCfg = loadAlertCfg;
       function populateAlertCfgForm() {
         const cfg = loadAlertCfg();
         if (document.getElementById('autoEmailRecipients') && !document.getElementById('autoEmailRecipients').value) {
@@ -7768,7 +7831,11 @@ function getFilteredRecords(ignoreWeek = false) {
               ? 'ov-alert-filter rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white'
               : 'ov-alert-filter rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50';
           });
-          // Hub Operations Listeners
+          renderOverview();
+        });
+      });
+
+      // Hub Operations Listeners
       document.getElementById('fuDate').value = new Date().toISOString().slice(0, 10);
       const todayIso = new Date().toISOString().slice(0, 10);
       document.getElementById('secDate').value = todayIso;
@@ -7791,14 +7858,19 @@ function getFilteredRecords(ignoreWeek = false) {
           return;
         }
         const finalEventType = selectedType === 'Other Security Alert' ? customType : selectedType;
-        cur.securityAlerts.unshift({
+        const editingAlert = cur.securityAlerts.find(x => x.id === window.__editingAlertId);
+        const alertEntry = {
           id: Date.now(),
+          pending: 'add',
           date: document.getElementById('secDate').value,
           facility: document.getElementById('secFacility').value,
           eventType: finalEventType,
           status,
           notes: document.getElementById('secNotes').value.trim()
-        });
+        };
+        if (editingAlert) { delete alertEntry.id; delete alertEntry.pending; Object.assign(editingAlert, alertEntry); markHubChanged(editingAlert); }
+        else cur.securityAlerts.unshift(alertEntry);
+        window.__editingAlertId = null;
         saveHubOps(cur);
         document.getElementById('secNotes').value = '';
         document.getElementById('secCustomEventType').value = '';
@@ -7813,15 +7885,19 @@ function getFilteredRecords(ignoreWeek = false) {
         e.preventDefault();
         const cur = loadHubOps();
         const status = document.getElementById('sqStatus').value;
-        cur.supportQueries.unshift({
+        const editingQuery = cur.supportQueries.find(x => x.id === window.__editingQueryId);
+        const queryEntry = {
           id: Date.now(),
+          pending: 'add',
           date: document.getElementById('sqDate').value,
           facility: document.getElementById('sqFacility').value,
           category: document.getElementById('sqCategory').value,
           status,
           details: document.getElementById('sqDetails').value.trim()
-        });
-        cur.supportQueriesThisWeek = (cur.supportQueriesThisWeek || 0) + 1;
+        };
+        if (editingQuery) { delete queryEntry.id; delete queryEntry.pending; Object.assign(editingQuery, queryEntry); markHubChanged(editingQuery); }
+        else { cur.supportQueries.unshift(queryEntry); cur.supportQueriesThisWeek = (cur.supportQueriesThisWeek || 0) + 1; }
+        window.__editingQueryId = null;
         saveHubOps(cur);
         document.getElementById('sqDetails').value = '';
         renderHubOps();
@@ -7922,19 +7998,14 @@ function getFilteredRecords(ignoreWeek = false) {
       });
       document.getElementById('fuFilterStatus').addEventListener('change', renderHubOps);
       document.getElementById('fuFilterAirtime').addEventListener('change', renderHubOps);
-      document.getElementById('resetSampleFollowupsBtn').addEventListener('click', () => {
-        const cur = loadHubOps();
-        cur.followups = structuredClone(DEFAULT_HUB_OPS.followups);
-        saveHubOps(cur);
-        renderHubOps();
-        showToast('Restored sample follow-up logs.');
-      });
+      document.getElementById('resetSampleFollowupsBtn')?.remove();
       document.getElementById('followupLogForm').addEventListener('submit', e => {
         e.preventDefault();
         const cur = loadHubOps();
         const user = getSavedSession();
         cur.followups.unshift({
           id: Date.now(),
+          pending: 'add',
           date: document.getElementById('fuDate').value,
           facility: document.getElementById('fuFacility').value,
           method: document.getElementById('fuMethod').value,
@@ -7951,8 +8022,6 @@ function getFilteredRecords(ignoreWeek = false) {
       });
 
       renderOverview();
-        });
-      });
 
       document.querySelectorAll('.ts-mode-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -10197,6 +10266,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         curOps.supportQueries = curOps.supportQueries || [];
         curOps.supportQueries.unshift({
           id: Date.now(),
+          pending: 'add',
           date: todayStr,
           facility,
           category,
@@ -10205,17 +10275,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         });
         curOps.supportQueriesThisWeek = (curOps.supportQueriesThisWeek || 0) + 1;
         saveHubOps(curOps, false);
-        if (typeof sbActive !== 'undefined' && sbActive && typeof sbClient !== 'undefined' && sbClient) {
-          try {
-            await sbClient.from('hub_support_queries').insert({
-              query_date: todayStr,
-              facility,
-              category,
-              status: 'Open',
-              details
-            });
-          } catch (err) {}
-        }
+        await pushHubChanges();
         if (typeof renderHubOps === 'function' && state.activeTab === 'hubops') renderHubOps();
         logUserActivity('Report Query', `${facility} (${category})`);
         const msgEl = document.getElementById('helpQueryStatusMsg');
