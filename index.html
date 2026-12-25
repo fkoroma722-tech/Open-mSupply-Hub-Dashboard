@@ -2736,6 +2736,10 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
             <input id="devProfSerial" type="text" placeholder="e.g. SN-MSUP-0042" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-mono" />
           </div>
           <div>
+            <label for="devProfImei" class="block text-[11px] font-semibold text-slate-700 mb-1">Primary IMEI</label>
+            <input id="devProfImei" type="text" inputmode="numeric" maxlength="20" placeholder="15 digits" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-mono" />
+          </div>
+          <div>
             <label for="devProfSim" class="block text-[11px] font-semibold text-slate-700 mb-1">SIM Number</label>
             <input id="devProfSim" type="text" placeholder="e.g. +232 76 000000" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-mono" />
           </div>
@@ -3863,6 +3867,7 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
               facilityType: p.facility_type,
               chiefdom: p.chiefdom,
               serialNumber: p.serial_number,
+              imei: p.imei || '',
               simNumber: p.sim_number,
               networkProvider: p.network_provider,
               focalPerson: p.focal_person,
@@ -6812,6 +6817,7 @@ function getFilteredRecords(ignoreWeek = false) {
         devices,
         siteTypes: [hasHiv ? 'HIV' : null, hasTb ? 'TB' : null].filter(Boolean).join(', ') || 'General',
         serialNumber: saved.serialNumber || firstDevSaved.serialNumber || firstInfo.sn || '',
+        imei: saved.imei || firstDevSaved.imei || '',
         simNumber: saved.simNumber || firstDevSaved.simNumber || firstInfo.sim || '',
         networkProvider: saved.networkProvider || firstDevSaved.networkProvider || firstInfo.net || '',
         focalPerson: saved.focalPerson || firstDevSaved.focalPerson || firstInfo.ic || '',
@@ -6851,6 +6857,7 @@ function getFilteredRecords(ignoreWeek = false) {
             osVersion: devSaved.osVersion || embInfo.os || '',
             siteType: [(devSaved.hivSite || (isHiv ? 'Yes' : 'No')) === 'Yes' ? 'HIV' : null, (devSaved.tbSite || (isTb ? 'Yes' : 'No')) === 'Yes' ? 'TB' : null].filter(Boolean).join(', ') || 'General',
             serialNumber: devSaved.serialNumber || facSaved.serialNumber || embInfo.sn || '',
+            imei: devSaved.imei || facSaved.imei || '',
             simNumber: devSaved.simNumber || facSaved.simNumber || embInfo.sim || '',
             networkProvider: devSaved.networkProvider || facSaved.networkProvider || embInfo.net || '',
             focalPerson: devSaved.focalPerson || facSaved.focalPerson || embInfo.ic || '',
@@ -6889,6 +6896,7 @@ function getFilteredRecords(ignoreWeek = false) {
       if (document.getElementById('devProfPin')) document.getElementById('devProfPin').value = row.devicePin || '';
       document.getElementById('devProfOs').value = row.osVersion || snapGeo?.os || '';
       document.getElementById('devProfSerial').value = row.serialNumber || '';
+      document.getElementById('devProfImei').value = row.imei || '';
       document.getElementById('devProfSim').value = row.simNumber || '';
       document.getElementById('devProfNetwork').value = row.networkProvider || '';
       document.getElementById('devProfFocal').value = row.focalPerson || '';
@@ -6924,7 +6932,7 @@ function getFilteredRecords(ignoreWeek = false) {
         if (fHw === 'RECORDED' && (!r.serialNumber && !r.simNumber)) return false;
         if (fHw === 'MISSING' && (r.serialNumber && r.simNumber)) return false;
         if (q) {
-          const hay = `${r.facilityName} ${r.deviceName} ${r.district} ${r.chiefdom} ${r.serialNumber} ${r.simNumber} ${r.focalPerson}`.toLowerCase();
+          const hay = `${r.facilityName} ${r.deviceName} ${r.district} ${r.chiefdom} ${r.serialNumber} ${r.imei} ${r.simNumber} ${r.focalPerson}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -6955,7 +6963,7 @@ function getFilteredRecords(ignoreWeek = false) {
           <td class="px-3 py-2.5 text-slate-600">${escHtml(r.region)}<span class="block text-[10px] text-slate-400">${escHtml(r.district)}</span></td>
           <td class="px-3 py-2.5 text-slate-600">${escHtml(r.chiefdom)}</td>
           <td class="px-3 py-2.5 text-[11px] font-semibold text-teal-700">${escHtml(r.siteType)}</td>
-          <td class="px-3 py-2.5 font-mono text-[11px] ${r.serialNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${escHtml(r.serialNumber || 'Not recorded')}</td>
+          <td class="px-3 py-2.5 font-mono text-[11px] ${r.serialNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${escHtml(r.serialNumber || 'Not recorded')}${r.imei ? `<span class="block text-[10px] font-normal text-slate-500">IMEI ${escHtml(r.imei)}</span>` : ''}</td>
           <td class="px-3 py-2.5 font-mono text-[11px] ${r.simNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${escHtml(r.simNumber || 'Not recorded')}</td>
           <td class="px-3 py-2.5 text-[11px] text-slate-600">${escHtml(r.focalPerson || '—')}<span class="block text-[10px] text-slate-400">${escHtml(r.networkProvider || '')}</span></td>
           <td class="px-3.5 py-2.5 text-right">
@@ -6994,6 +7002,7 @@ function getFilteredRecords(ignoreWeek = false) {
             <div><span class="block text-[10px] text-slate-500">District</span><span class="font-semibold text-slate-800">${escHtml(prof.district)}</span></div>
             <div><span class="block text-[10px] text-slate-500">Chiefdom / Zone</span><span class="font-semibold text-slate-800">${escHtml(prof.chiefdom)}</span></div>
             <div><span class="block text-[10px] text-slate-500">Device Serial No.</span><span class="font-mono font-semibold text-slate-900">${escHtml(prof.serialNumber || 'Not recorded')}</span></div>
+            <div><span class="block text-[10px] text-slate-500">Primary IMEI</span><span class="font-mono font-semibold text-slate-900">${escHtml(prof.imei || 'Not recorded')}</span></div>
             <div><span class="block text-[10px] text-slate-500">SIM Number</span><span class="font-mono font-semibold text-slate-900">${escHtml(prof.simNumber || 'Not recorded')}</span></div>
             <div><span class="block text-[10px] text-slate-500">Network / Provider</span><span class="font-semibold text-slate-800">${escHtml(prof.networkProvider || 'Not recorded')}</span></div>
             <div><span class="block text-[10px] text-slate-500">Focal Person / Phone</span><span class="font-semibold text-slate-800">${escHtml(prof.focalPerson || 'Not recorded')}${prof.phoneContact ? ' (' + escHtml(prof.phoneContact) + ')' : ''}</span></div>
@@ -8469,6 +8478,7 @@ function getFilteredRecords(ignoreWeek = false) {
           devicePassword: (document.getElementById('devProfPassword')?.value || '').trim(),
           devicePin: (document.getElementById('devProfPin')?.value || '').trim(),
           serialNumber: document.getElementById('devProfSerial').value.trim(),
+          imei: document.getElementById('devProfImei').value.trim(),
           simNumber: document.getElementById('devProfSim').value.trim(),
           networkProvider: document.getElementById('devProfNetwork').value.trim(),
           focalPerson: document.getElementById('devProfFocal').value.trim(),
@@ -8538,6 +8548,7 @@ function getFilteredRecords(ignoreWeek = false) {
             facility_type: all[key].facilityType,
             chiefdom: all[key].chiefdom,
             serial_number: all[key].serialNumber,
+            imei: all[key].imei,
             sim_number: all[key].simNumber,
             network_provider: all[key].networkProvider,
             focal_person: all[key].focalPerson,
@@ -11006,13 +11017,13 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
         const q = (document.getElementById('profFilterSearch')?.value || '').trim().toLowerCase();
         const rows = getDispensaryProfileRows().filter(r => {
           if (!q) return true;
-          return [r.facilityName, r.deviceName, r.region, r.district, r.chiefdom, r.serialNumber, r.simNumber, r.focalPerson, r.networkProvider].join(' ').toLowerCase().includes(q);
+          return [r.facilityName, r.deviceName, r.region, r.district, r.chiefdom, r.serialNumber, r.imei, r.simNumber, r.focalPerson, r.networkProvider].join(' ').toLowerCase().includes(q);
         });
-        const headers = ['Facility Name', 'Dispensary / Device', 'Facility Type', 'Supply Cycle', 'Region', 'District', 'Chiefdom / Zone', 'Site Type', 'HIV Site', 'TB Site', 'Device Model', 'OS Version', 'Device Serial No.', 'SIM Number', 'Network Provider', 'Focal Person / In-Charge', 'Phone Contact'];
+        const headers = ['Facility Name', 'Dispensary / Device', 'Facility Type', 'Supply Cycle', 'Region', 'District', 'Chiefdom / Zone', 'Site Type', 'HIV Site', 'TB Site', 'Device Model', 'OS Version', 'Device Serial No.', 'Primary IMEI', 'SIM Number', 'Network Provider', 'Focal Person / In-Charge', 'Phone Contact'];
         if (isSup) headers.push('Device Username', 'Device Password', 'Device Pin');
         const out = [headers];
         for (const r of rows) {
-          const line = [r.facilityName, r.deviceName, r.facilityType, r.supplyCycle || getDefaultSupplyCycle(r.facilityType), r.region, r.district, r.chiefdom, r.siteType, r.hivSite, r.tbSite, r.deviceModel, r.osVersion, r.serialNumber, r.simNumber, r.networkProvider, r.focalPerson, r.phoneContact];
+          const line = [r.facilityName, r.deviceName, r.facilityType, r.supplyCycle || getDefaultSupplyCycle(r.facilityType), r.region, r.district, r.chiefdom, r.siteType, r.hivSite, r.tbSite, r.deviceModel, r.osVersion, r.serialNumber, r.imei, r.simNumber, r.networkProvider, r.focalPerson, r.phoneContact];
           if (isSup) line.push(r.deviceUsername || '', r.devicePassword || '', r.devicePin || '');
           out.push(line);
         }
