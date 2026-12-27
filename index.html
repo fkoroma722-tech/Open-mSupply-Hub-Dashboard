@@ -1120,7 +1120,7 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
       <div id="facilityProfilesDirectory" class="hidden space-y-3">
         <!-- Table Filter Bar -->
         <div class="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm flex flex-wrap items-center gap-2.5">
-          <input id="profFilterSearch" type="search" placeholder="Search facility, dispensary, serial no., SIM, chiefdom..." class="w-full sm:w-64 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-teal-500 focus:outline-none" />
+          <input id="profFilterSearch" type="search" placeholder="Search facility, device, serial no., IMEI, SIM, chiefdom..." class="w-full sm:w-64 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-teal-500 focus:outline-none" />
           <div id="profFilterDistrictWrap" class="relative"></div>
           <div id="profFilterTypeWrap" class="relative"></div>
           <select id="profFilterHardware" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-teal-500 focus:outline-none">
@@ -6944,14 +6944,14 @@ function getFilteredRecords(ignoreWeek = false) {
       const startIdx = (profCurrentPage - 1) * pageSize;
       const pageRows = matched.slice(startIdx, startIdx + pageSize);
 
-      document.getElementById('profTableCountLabel').textContent = `${matched.length} dispensary site${matched.length === 1 ? '' : 's'}`;
+      document.getElementById('profTableCountLabel').textContent = `${matched.length} site${matched.length === 1 ? '' : 's'}`;
       document.getElementById('profPageIndicator').textContent = `Page ${profCurrentPage} of ${totalPages}`;
       document.getElementById('profPrevPageBtn').disabled = profCurrentPage <= 1;
       document.getElementById('profNextPageBtn').disabled = profCurrentPage >= totalPages;
 
       const tbody = document.getElementById('facilityProfilesTableBody');
       if (!pageRows.length) {
-        tbody.innerHTML = '<tr><td colspan="10" class="p-6 text-center text-xs text-slate-500">No dispensary profiles match your filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="p-6 text-center text-xs text-slate-500">No site profiles match your filters.</td></tr>';
         return;
       }
 
@@ -9890,6 +9890,88 @@ function getFilteredRecords(ignoreWeek = false) {
         return { week_start, week_label, dayIdx };
       }
 
+      // Looks for repeated days, wrong dates, missing days and names not seen before
+      async function checkRawUpload({ syncFile, mdmFile, weekStart, from, to, dispOnly, siteKey }) {
+        const out = [];
+        const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+        const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+        const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const nice = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+        const dayDate = i => { const d = new Date(weekStart + 'T00:00:00'); d.setDate(d.getDate() + i); return iso(d); };
+        const known = new Set(state.records.map(r => siteKey(r.device_name)));
+        const unknown = new Map();
+
+        for (const [kind, file] of [['Sync', syncFile], ['MDM', mdmFile]]) {
+          if (!file) continue;
+          let sheets = [];
+          if (/\.(xlsx|xls)$/i.test(file.name || '')) {
+            if (typeof XLSX === 'undefined') continue;
+            const wb = await readFileAsWorkbook(file);
+            const days = wb.SheetNames.filter(n => /^(mon|tue|wed|thu|fri|sat|sun)\b/i.test(String(n).trim()));
+            sheets = (days.length > 1 ? days : [wb.SheetNames[0]]).map(n => ({
+              name: String(n).trim(),
+              rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' })
+            }));
+          } else {
+            sheets = [{ name: '', rows: await readUploadedTableRows(file) }];
+          }
+          const seen = new Map();
+          const found = [];
+          const wrongDate = [], noContact = [];
+          for (const { name, rows } of sheets) {
+            const label = name ? `${kind} sheet "${name}"` : `${kind} file`;
+            if (rows.length <= 1) { out.push(`The ${label} is empty.`); continue; }
+            const print = rows.slice(1).map(r => r.join('\u0001')).sort().join('\u0002');
+            if (seen.has(print)) out.push(`The ${kind} sheets "${seen.get(print)}" and "${name}" are identical. Export one of them again.`);
+            else seen.set(print, name);
+
+            const di = DAYS.indexOf(name.slice(0, 3).toLowerCase());
+            if (di >= 0 && sheets.length > 1) found.push(di);
+            const dated = name.toLowerCase().match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(\d{1,2})/);
+            if (dated && di >= 0) {
+              const want = new Date(dayDate(di) + 'T00:00:00');
+              if (MONTHS.indexOf(dated[1]) !== want.getMonth() || Number(dated[2]) !== want.getDate()) {
+                wrongDate.push(name);
+              }
+            }
+
+            const hdr = rows[0].map(h => String(h || '').toLowerCase());
+            const idxName = kind === 'MDM' ? hdr.findIndex(h => h.includes('device name')) : hdr.findIndex(h => h === 'store' || h.includes('site name'));
+            const idxType = hdr.findIndex(h => h.includes('store type'));
+            const idxLast = hdr.findIndex(h => h.includes('last contact time'));
+            const idxGrp = hdr.findIndex(h => h.includes('groups') || h === 'district');
+            if (idxName < 0) { out.push(`The ${label} has no ${kind === 'MDM' ? 'Device Name' : 'Store'} column.`); continue; }
+            const contacts = new Set();
+            for (const r of rows.slice(1)) {
+              const raw = String(r[idxName] || '').trim();
+              const type = idxType >= 0 ? String(r[idxType] || '').trim().toLowerCase() : '';
+              if (idxLast >= 0) { const ts = parseMdmTimestamp(r[idxLast]); if (ts) contacts.add(iso(ts)); }
+              if (!raw || isTrainingDevice(raw, idxGrp >= 0 ? r[idxGrp] : '') || isRemovedSite(raw)) continue;
+              if (kind === 'Sync' && dispOnly && type && type !== 'dispensary') continue;
+              const key = siteKey(raw);
+              if (!registerSiteName(raw) && !known.has(key)) unknown.set(key, raw);
+            }
+            if (kind === 'MDM' && idxLast >= 0) {
+              const expected = di >= 0 && sheets.length > 1 ? [dayDate(di)] : null;
+              const ok = expected ? contacts.has(expected[0]) : [...contacts].some(d => d >= from && d <= to);
+              if (!ok) noContact.push(expected ? nice(expected[0]) : 'the dates you selected');
+            }
+          }
+          if (wrongDate.length) out.push(`${wrongDate.length} ${kind} sheet${wrongDate.length === 1 ? ' is' : 's are'} dated outside the week you selected (${nice(weekStart)} to ${nice(dayDate(6))}): ${wrongDate.join(', ')}.`);
+          if (noContact.length) out.push(`The ${kind} file shows no device contact on ${noContact.join(', ')}.`);
+          if (found.length > 1) {
+            const span = Math.round((new Date(to + 'T00:00:00') - new Date(from + 'T00:00:00')) / 86400000) + 1;
+            const missing = DAYS.map((d, i) => i).filter(i => dayDate(i) >= from && dayDate(i) <= to && !found.includes(i));
+            if (span > 1 && missing.length) out.push(`The ${kind} file has no sheet for ${missing.map(i => nice(dayDate(i))).join(', ')}.`);
+          }
+        }
+        if (unknown.size) {
+          const names = [...unknown.values()].sort();
+          out.push(`${names.length} name${names.length === 1 ? '' : 's'} not seen before:\n${names.slice(0, 10).join('\n')}${names.length > 10 ? `\nand ${names.length - 10} more` : ''}`);
+        }
+        return out;
+      }
+
       document.getElementById('rawDailyImportBtn').addEventListener('click', async () => {
         const user = getSavedSession();
         if (!user || user.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
@@ -9918,6 +10000,13 @@ function getFilteredRecords(ignoreWeek = false) {
             return waKey(x);
           };
           const siteUpdates = new Map();
+
+          // Checks run before anything is saved
+          const problems = await checkRawUpload({ syncFile, mdmFile, weekStart: week_start, from: startDateStr, to: dateStr, dispOnly, siteKey });
+          if (problems.length && !confirm(`Please check before saving:\n\n${problems.join('\n\n')}\n\nSelect OK to save anyway, or Cancel to fix the files first.`)) {
+            showToast('Upload cancelled. Nothing was saved.');
+            return;
+          }
 
           let syncIsMultiSheet = false;
           if (syncFile) {
@@ -11019,7 +11108,7 @@ document.getElementById('downloadCsvBtn').addEventListener('click', () => {
           if (!q) return true;
           return [r.facilityName, r.deviceName, r.region, r.district, r.chiefdom, r.serialNumber, r.imei, r.simNumber, r.focalPerson, r.networkProvider].join(' ').toLowerCase().includes(q);
         });
-        const headers = ['Facility Name', 'Dispensary / Device', 'Facility Type', 'Supply Cycle', 'Region', 'District', 'Chiefdom / Zone', 'Site Type', 'HIV Site', 'TB Site', 'Device Model', 'OS Version', 'Device Serial No.', 'Primary IMEI', 'SIM Number', 'Network Provider', 'Focal Person / In-Charge', 'Phone Contact'];
+        const headers = ['Facility Name', 'Device', 'Facility Type', 'Supply Cycle', 'Region', 'District', 'Chiefdom / Zone', 'Site Type', 'HIV Site', 'TB Site', 'Device Model', 'OS Version', 'Device Serial No.', 'Primary IMEI', 'SIM Number', 'Network Provider', 'Focal Person / In-Charge', 'Phone Contact'];
         if (isSup) headers.push('Device Username', 'Device Password', 'Device Pin');
         const out = [headers];
         for (const r of rows) {
