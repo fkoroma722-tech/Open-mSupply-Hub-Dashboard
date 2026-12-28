@@ -1616,12 +1616,19 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
       <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3">
           <div>
-            <h3 class="text-sm font-bold text-slate-900">Silent Site Escalation &amp; Focal-Person Quick-Call List</h3>
+            <h3 class="text-sm font-bold text-slate-900">Silent site follow-up</h3>
             
           </div>
           <span id="silentSitesCountBadge" class="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">0 silent sites</span>
         </div>
-        <div id="silentEscalationList" class="divide-y divide-slate-100 max-h-72 overflow-y-auto"></div>
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2">
+          <select id="silentMinWeeks" aria-label="Weeks without sync" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
+            <option value="1">1 or more weeks</option><option value="2" selected>2 or more weeks</option><option value="3">3 or more weeks</option><option value="4">4 or more weeks</option>
+          </select>
+          <input id="silentSearch" type="search" placeholder="Search site, district or in-charge..." class="w-full sm:w-64 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs" />
+          <label class="flex items-center gap-1.5 text-xs text-slate-600"><input id="silentUncalled" type="checkbox" /> Not followed up only</label>
+        </div>
+        <div id="silentEscalationList" class="divide-y divide-slate-100 max-h-[28rem] overflow-y-auto"></div>
       </div>
 
       <div id="fullAlertsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -2302,7 +2309,15 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
             </div>
           </div>
 
-                    <div id="rawDailyImporterBox" class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+                    <div id="backupBox" class="hidden rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-bold text-slate-900">Backup</h4>
+              <p class="text-[11px] text-slate-600">Download all records, profiles and follow-ups to Excel. Device logins and passwords are left out.</p>
+            </div>
+            <button type="button" id="backupBtn" class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800">Download backup</button>
+          </div>
+
+          <div id="rawDailyImporterBox" class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <i data-lucide="calendar-plus" class="h-4 w-4 text-indigo-700"></i>
@@ -4284,6 +4299,7 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
         document.getElementById('csvUploadBox').classList.toggle('hidden', !isSup);
         const xBox = document.getElementById('xlsxImporterBox'); if (xBox) xBox.classList.toggle('hidden', !isSup);
         const rdBox = document.getElementById('rawDailyImporterBox'); if (rdBox) rdBox.classList.toggle('hidden', !isSup);
+        document.getElementById('backupBox')?.classList.toggle('hidden', !isSup);
         document.getElementById('csvRestrictedNotice').classList.toggle('hidden', isSup);
         document.getElementById('resetDataBtn').classList.toggle('hidden', !isSup);
         document.getElementById('datasetBadge').classList.toggle('hidden', !isSup);
@@ -6664,70 +6680,134 @@ function getFilteredRecords(ignoreWeek = false) {
       }
     }
 
-    function renderSilentEscalation(filtered) {
-      const savedProfiles = loadFacilityProfiles();
-      const silentMap = new Map();
-      for (const r of filtered) {
-        if (r.total_days_sync === 0) {
-          const key = `${r.Facility_Name}::${r.device_name}`;
-          if (!silentMap.has(key)) {
-            const prof = savedProfiles[key] || savedProfiles[r.Facility_Name] || {};
-            silentMap.set(key, {
-              facility: r.Facility_Name,
-              device: r.device_name,
-              district: r.District,
-              region: r.Region,
-              weeksSilent: 0,
-              focal: prof.focalPerson || '',
-              phone: prof.phoneContact || '',
-              sim: prof.simNumber || ''
-            });
-          }
-          silentMap.get(key).weeksSilent += 1;
-        }
+    const silentUi = { min: 2, q: '', uncalled: false, limit: 30, open: '' };
+
+    // Sites whose latest weeks in a row show no sync, with the last follow-up for each
+    function buildSilentList() {
+      const sites = new Map();
+      for (const r of getFilteredRecords(true)) {
+        const key = waKey(registerSiteName(r.device_name) || dispensaryName(r.device_name));
+        if (!sites.has(key)) sites.set(key, new Map());
+        const weeks = sites.get(key);
+        const w = weeks.get(r.week_label) || { r, label: r.week_label, start: parseWeekStartDmy(r.week_start), sync: 0 };
+        w.sync += Number(r.total_days_sync) || 0;
+        weeks.set(r.week_label, w);
       }
-      const list = [...silentMap.values()].sort((a, b) => b.weeksSilent - a.weeksSilent || a.facility.localeCompare(b.facility));
-      document.getElementById('silentSitesCountBadge').textContent = `${list.length} silent site${list.length === 1 ? '' : 's'}`;
+      const time = w => (w.start ? w.start.getTime() : 0);
+      const latest = Math.max(0, ...[...sites.values()].flatMap(m => [...m.values()].map(time)));
+      const profiles = loadFacilityProfiles();
+      const followups = loadHubOps().followups || [];
+      const names = {};
+      for (const m of sites.values()) { const f = [...m.values()][0].r.Facility_Name; names[f] = (names[f] || 0) + 1; }
+      const byDevice = {};
+      for (const [k, v] of Object.entries(profiles)) {
+        const d = k.slice(k.indexOf('::') + 2);
+        byDevice[waKey(registerSiteName(d) || dispensaryName(d))] = v;
+      }
+      const list = [];
+      for (const [key, m] of sites) {
+        const weeks = [...m.values()].sort((a, b) => time(b) - time(a));
+        if (time(weeks[0]) !== latest) continue; // not in the latest week
+        let silent = 0;
+        while (silent < weeks.length && !weeks[silent].sync) silent++;
+        if (silent < silentUi.min) continue;
+        const r = weeks[0].r;
+        const prof = byDevice[key] || profiles[r.Facility_Name] || {};
+        const info = EMBEDDED_DEVICE_INFO[normDevCredKey(r.device_name)] || {};
+        const device = dispensaryName(r.device_name).replace(/^wau[\s_-]*/i, '');
+        // Matched on the device name, so a facility rename keeps the call history
+        const calls = followups.filter(f => {
+          const text = String(f.facility || '');
+          const tail = text.includes(' - ') ? text.slice(text.indexOf(' - ') + 3) : '';
+          return (tail && waKey(registerSiteName(tail) || dispensaryName(tail)) === key) || (text === r.Facility_Name && names[r.Facility_Name] === 1);
+        }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || b.id - a.id);
+        list.push({
+          key, silent, device, facility: r.Facility_Name, district: r.District,
+          lastSync: silent < weeks.length ? weeks[silent].label : '',
+          focal: prof.focalPerson || info.ic || '', phone: prof.phoneContact || info.icc || '', sim: prof.simNumber || info.sim || '',
+          last: calls[0] || null,
+          // Followed up since the latest week began
+          called: calls.some(f => f.date && latest && new Date(f.date + 'T00:00:00').getTime() >= latest)
+        });
+      }
+      return list.sort((a, b) => a.called - b.called || b.silent - a.silent || a.facility.localeCompare(b.facility));
+    }
+
+    function renderSilentEscalation() {
       const el = document.getElementById('silentEscalationList');
+      const all = buildSilentList();
+      const q = silentUi.q.toLowerCase();
+      const list = all.filter(x => (!silentUi.uncalled || !x.called) && (!q || `${x.facility} ${x.device} ${x.district} ${x.focal}`.toLowerCase().includes(q)));
+      document.getElementById('silentSitesCountBadge').textContent = `${all.length} silent site${all.length === 1 ? '' : 's'}, ${all.filter(x => !x.called).length} not followed up`;
       if (!list.length) {
-        el.innerHTML = '<div class="p-4 text-center text-xs text-slate-500">All dispensaries in this filter have synced at least once.</div>';
+        el.innerHTML = `<div class="p-4 text-center text-xs text-slate-500">No sites to show. A site is listed after ${escHtml(silentUi.min)} or more weeks in a row with no sync.</div>`;
         return;
       }
-      el.innerHTML = list.slice(0, 30).map(item => `
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50">
-          <div class="min-w-0 space-y-0.5">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">${escHtml(item.weeksSilent)} wk${item.weeksSilent > 1 ? 's' : ''} silent</span>
-              <span class="text-xs font-bold text-slate-900">${escHtml(item.facility)}</span>
-              <span class="text-xs text-slate-500">&bull; ${escHtml(item.device)}</span>
+      const field = 'rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs';
+      el.innerHTML = list.slice(0, silentUi.limit).map(x => `
+        <div class="px-4 py-2.5 space-y-1.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">${escHtml(x.silent)} wk${x.silent > 1 ? 's' : ''} silent</span>
+                <span class="text-xs font-bold text-slate-900">${escHtml(x.facility)}</span>
+                <span class="text-xs text-slate-500">&bull; ${escHtml(x.device)}</span>
+              </div>
+              <p class="text-[11px] text-slate-600">${escHtml(x.district)} &bull; In-charge: <strong>${escHtml(x.focal || 'Not recorded')}</strong>
+                ${x.phone ? ` &bull; <a href="tel:${escHtml(x.phone)}" class="font-semibold text-teal-700 underline">${escHtml(x.phone)}</a>` : ' &bull; No phone recorded'}
+                ${x.sim ? ` &bull; SIM: <span class="font-mono">${escHtml(x.sim)}</span>` : ''}
+                &bull; ${x.lastSync ? `Last synced: ${escHtml(x.lastSync)}` : 'No sync in any loaded week'}</p>
+              <p class="text-[11px] ${x.called ? 'text-emerald-700' : 'text-slate-500'}">${x.last ? `Last follow-up ${escHtml(x.last.date)} by ${escHtml(x.last.createdBy || x.last.by || 'unknown')} (${escHtml(x.last.status)}): ${escHtml(x.last.outcome)}` : 'No follow-up recorded'}</p>
             </div>
-            <p class="text-[11px] text-slate-600">
-              ${escHtml(item.district)} &bull; Focal: <strong>${escHtml(item.focal || 'Not recorded')}</strong>
-              ${item.phone ? ` &bull; <a href="tel:${escHtml(item.phone)}" class="font-semibold text-teal-700 underline">${escHtml(item.phone)}</a>` : ''}
-              ${item.sim ? ` &bull; SIM: <span class="font-mono">${escHtml(item.sim)}</span>` : ''}
-            </p>
+            <button type="button" data-silent-open="${escHtml(x.key)}" class="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">Record call</button>
           </div>
-          <button type="button" data-escalate-fac="${encodeURIComponent(item.facility)}" class="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">Log Follow-Up Call</button>
-        </div>
-      `).join('');
-      el.querySelectorAll('[data-escalate-fac]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const fac = decodeURIComponent(btn.dataset.escalateFac);
-          switchTab('hubops');
-          const sel = document.getElementById('fuFacility');
-          if (sel) sel.value = fac;
-          document.getElementById('fuMethod').value = 'Phone Call';
-          document.getElementById('fuOutcome').focus();
-          showToast(`Ready to log follow-up call for ${fac}`);
+          ${silentUi.open === x.key ? `
+          <form data-silent-form="${escHtml(`${x.facility} - ${x.device}`)}" class="flex flex-wrap gap-2 rounded-xl bg-slate-50 p-2">
+            <select name="method" aria-label="Contact method" class="${field}"><option>Phone Call</option><option>Site Visit</option><option>WhatsApp / SMS</option></select>
+            <select name="status" aria-label="Status" class="${field}"><option>Open</option><option>In Progress</option><option>Resolved</option></select>
+            <input name="outcome" required maxlength="500" aria-label="Outcome" placeholder="What happened?" class="${field} flex-1 min-w-[12rem]" />
+            <button type="submit" class="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">Save</button>
+          </form>` : ''}
+        </div>`).join('') + (list.length > silentUi.limit
+          ? `<button type="button" data-silent-more class="w-full py-2 text-xs font-semibold text-teal-700 hover:bg-slate-50">Show more (${list.length - silentUi.limit} remaining)</button>` : '');
+
+      el.querySelectorAll('[data-silent-open]').forEach(b => b.addEventListener('click', () => {
+        silentUi.open = silentUi.open === b.dataset.silentOpen ? '' : b.dataset.silentOpen;
+        renderSilentEscalation();
+        el.querySelector('[data-silent-form] input')?.focus();
+      }));
+      el.querySelector('[data-silent-more]')?.addEventListener('click', () => { silentUi.limit += 30; renderSilentEscalation(); });
+      el.querySelector('[data-silent-form]')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const user = getSavedSession();
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const outcome = form.elements.outcome.value.trim();
+        if (!outcome) return;
+        const cur = loadHubOps();
+        cur.followups.unshift({
+          id: Date.now(), pending: 'add',
+          date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+          facility: form.dataset.silentForm,
+          method: form.elements.method.value,
+          airtime: 'After Airtime Stopped',
+          status: form.elements.status.value,
+          outcome,
+          by: user ? user.displayName : 'Staff'
         });
+        saveHubOps(cur, false);
+        pushHubChanges();
+        silentUi.open = '';
+        renderSilentEscalation();
+        logUserActivity('Added Follow-Up Log', `${form.dataset.silentForm} (${form.elements.method.value})`);
+        showToast('Follow-up saved.');
       });
     }
 
-    
-
     function renderAlerts() {
       const filtered = getFilteredRecords();
-      renderSilentEscalation(filtered);
+      renderSilentEscalation();
       let alerts = computeAlerts(filtered);
       const noRxCount = alerts.filter(a => a.severity === 'NO_RX_SYNC').length;
       const pillEl = document.getElementById('syncZeroRxPill');
@@ -7810,10 +7890,14 @@ function getFilteredRecords(ignoreWeek = false) {
 
         if (sbActive && sbClient) {
           let email = toAuthEmail(rawUser, 'msupply.org');
-          try {
-            const { data: resolvedEmail } = await sbClient.rpc('resolve_login_email', { login_input: rawUser });
-            if (resolvedEmail) email = resolvedEmail;
-          } catch (e) {}
+          if (!rawUser.includes('@')) {
+            try {
+              let res = await sbClient.rpc('resolve_login_email', { login_input: rawUser, login_password: p });
+              // Database not yet updated with supabase_login_security.sql
+              if (res.error && res.error.code === 'PGRST202') res = await sbClient.rpc('resolve_login_email', { login_input: rawUser });
+              if (res.data) email = res.data;
+            } catch (e) {}
+          }
           let { data, error } = await sbClient.auth.signInWithPassword({ email, password: p });
           if (error && !rawUser.includes('@')) {
             const fallbackEmail = toAuthEmail(rawUser, 'msupply.local');
@@ -9971,6 +10055,75 @@ function getFilteredRecords(ignoreWeek = false) {
         }
         return out;
       }
+
+      for (const [id, evt, apply] of [
+        ['silentMinWeeks', 'change', el => { silentUi.min = Number(el.value); }],
+        ['silentSearch', 'input', el => { silentUi.q = el.value.trim(); }],
+        ['silentUncalled', 'change', el => { silentUi.uncalled = el.checked; }]
+      ]) document.getElementById(id).addEventListener(evt, e => { apply(e.target); silentUi.limit = 30; renderSilentEscalation(); });
+
+      // Sheet name, table, column to page by, columns to fetch
+      const BACKUP_TABLES = [
+        ['Weekly records', 'dispensary_records', 'week_label,device_name', '*'],
+        ['Facility profiles', 'facility_profiles', 'profile_key', '*'],
+        ['Site list', 'site_registry', 'device_name', '*'],
+        ['Follow-ups', 'hub_followups', 'id', '*'],
+        ['Device alerts', 'hub_security_alerts', 'id', '*'],
+        ['Support queries', 'hub_support_queries', 'id', '*'],
+        ['Meeting minutes', 'hub_meeting_minutes', 'id', '*'],
+        ['Data bundles', 'hub_partner_bundles', 'id', '*'],
+        ['User accounts', 'user_profiles', 'username', 'username,display_name,role']
+      ];
+
+      async function fetchBackupTable(table, order, columns) {
+        const rows = [];
+        for (let from = 0; ; from += 1000) {
+          let query = sbClient.from(table).select(columns);
+          order.split(',').forEach(c => { query = query.order(c); });
+          const { data, error } = await query.range(from, from + 999);
+          if (error) throw new Error(error.message);
+          rows.push(...(data || []));
+          if (!data || data.length < 1000) return rows;
+        }
+      }
+
+      async function downloadBackup() {
+        if (getSavedSession()?.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
+        if (!sbActive || !sbClient || !navigator.onLine) { showToast('Connect to the database to download a backup.'); return; }
+        if (typeof XLSX === 'undefined') { showToast('Excel library loading...'); return; }
+        const btn = document.getElementById('backupBtn');
+        btn.disabled = true;
+        btn.textContent = 'Preparing...';
+        try {
+          const wb = XLSX.utils.book_new();
+          const summary = [];
+          const failed = [];
+          for (const [sheet, table, order, columns] of BACKUP_TABLES) {
+            try {
+              const rows = (await fetchBackupTable(table, order, columns)).map(r => Object.fromEntries(
+                Object.entries(r)
+                  .filter(([k]) => !/pass|^pin$|_pin$|secret|token/i.test(k))
+                  .map(([k, v]) => [k, String(v && typeof v === 'object' ? JSON.stringify(v) : v ?? '').slice(0, 32000)])
+              ));
+              XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), sheet);
+              summary.push({ Sheet: sheet, Rows: rows.length, Note: '' });
+            } catch (e) {
+              failed.push(sheet);
+              summary.push({ Sheet: sheet, Rows: 0, Note: `NOT INCLUDED: ${e.message}` });
+            }
+          }
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Summary');
+          const now = new Date();
+          const pad = n => String(n).padStart(2, '0');
+          XLSX.writeFile(wb, `mSupply backup ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}${failed.length ? ' INCOMPLETE' : ''}.xlsx`);
+          showToast(failed.length ? `Backup is incomplete. Missing: ${failed.join(', ')}.` : 'Backup downloaded.');
+          logUserActivity('Downloaded Backup', failed.length ? `Missing: ${failed.join(', ')}` : 'All tables');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Download backup';
+        }
+      }
+      document.getElementById('backupBtn').addEventListener('click', downloadBackup);
 
       document.getElementById('rawDailyImportBtn').addEventListener('click', async () => {
         const user = getSavedSession();
