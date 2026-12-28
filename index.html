@@ -2671,7 +2671,7 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
       <div class="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 shrink-0">
         <div>
           <h3 id="devProfModalTitle" class="text-sm font-bold text-slate-900">Edit Device &amp; Facility Information</h3>
-          <p id="devProfModalSub" class="text-[11px] text-slate-500">Supervisor Only &bull; Updates device &amp; facility records</p>
+          <p id="devProfModalSub" class="text-[11px] text-slate-500">Updates device &amp; facility records</p>
         </div>
         <button type="button" id="closeDevProfModalBtn" class="rounded-lg p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900">
           <i data-lucide="x" class="h-4 w-4"></i>
@@ -2773,7 +2773,7 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
             <input id="devProfPhone" type="text" placeholder="+232..." class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-mono" />
           </div>
         </div>
-        <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+        <div id="devProfLogins" class="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
           <p class="text-[10px] font-bold uppercase tracking-wide text-amber-800">Supervisor Only &bull; Device Login Credentials</p>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
@@ -3685,6 +3685,11 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
       try { myUserId = (await sbClient.auth.getSession()).data.session?.user?.id || null; } catch (e) { myUserId = null; }
     }
 
+    // Admins may upload weekly data and edit facility profiles. The database enforces this too.
+    function canEditData(user = getSavedSession()) {
+      return user?.role === 'Supervisor' || user?.role === 'Admin';
+    }
+
     // The database enforces this too; here it only decides which buttons to show
     function canChangeEntry(key, entry) {
       if (!sbActive) return true;
@@ -4296,11 +4301,12 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
       if (user) {
         gate.classList.add('hidden');
         const isSup = user.role === 'Supervisor';
-        document.getElementById('csvUploadBox').classList.toggle('hidden', !isSup);
-        const xBox = document.getElementById('xlsxImporterBox'); if (xBox) xBox.classList.toggle('hidden', !isSup);
-        const rdBox = document.getElementById('rawDailyImporterBox'); if (rdBox) rdBox.classList.toggle('hidden', !isSup);
+        const canEdit = canEditData(user);
+        document.getElementById('csvUploadBox').classList.toggle('hidden', !canEdit);
+        const xBox = document.getElementById('xlsxImporterBox'); if (xBox) xBox.classList.toggle('hidden', !canEdit);
+        const rdBox = document.getElementById('rawDailyImporterBox'); if (rdBox) rdBox.classList.toggle('hidden', !canEdit);
         document.getElementById('backupBox')?.classList.toggle('hidden', !isSup);
-        document.getElementById('csvRestrictedNotice').classList.toggle('hidden', isSup);
+        document.getElementById('csvRestrictedNotice').classList.toggle('hidden', canEdit);
         document.getElementById('resetDataBtn').classList.toggle('hidden', !isSup);
         document.getElementById('datasetBadge').classList.toggle('hidden', !isSup);
         document.getElementById('supabaseConfigCard').classList.toggle('hidden', !isSup);
@@ -4310,7 +4316,7 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
         if (isSup) renderAuditLogs();
         document.getElementById('autoEmailSettingsCard').classList.toggle('hidden', !isSup);
         if (isSup) loadAutoEmailSettings();
-        document.getElementById('csvRoleLockBadge').textContent = isSup ? 'Unlocked (Supervisor)' : 'Locked (Supervisor Only)';
+        document.getElementById('csvRoleLockBadge').textContent = canEdit ? `Unlocked (${user.role})` : 'Locked (Supervisor or Admin)';
         try { localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now())); } catch (e) {}
         resetInactivityTimer();
         if (typeof renderUserAvatarUI === 'function') renderUserAvatarUI(user);
@@ -6953,8 +6959,8 @@ function getFilteredRecords(ignoreWeek = false) {
 
     function openDeviceProfileModal(row) {
       const user = getSavedSession();
-      if (!user || user.role !== 'Supervisor') {
-        showToast('Supervisor access required to edit device information.');
+      if (!user || !canEditData(user)) {
+        showToast('Supervisor or Admin access required to edit device information.');
         return;
       }
       document.getElementById('devProfKey').value = row.key;
@@ -6977,6 +6983,10 @@ function getFilteredRecords(ignoreWeek = false) {
       document.getElementById('devProfOs').value = row.osVersion || snapGeo?.os || '';
       document.getElementById('devProfSerial').value = row.serialNumber || '';
       document.getElementById('devProfImei').value = row.imei || '';
+      // Logins are filed under the device name, so only a Supervisor may see them or rename a device
+      const isSupervisor = user.role === 'Supervisor';
+      document.getElementById('devProfLogins').classList.toggle('hidden', !isSupervisor);
+      document.getElementById('devProfDevice').readOnly = !isSupervisor;
       document.getElementById('devProfSim').value = row.simNumber || '';
       document.getElementById('devProfNetwork').value = row.networkProvider || '';
       document.getElementById('devProfFocal').value = row.focalPerson || '';
@@ -7047,9 +7057,9 @@ function getFilteredRecords(ignoreWeek = false) {
           <td class="px-3 py-2.5 font-mono text-[11px] ${r.simNumber ? 'font-bold text-slate-900' : 'text-slate-400'}">${escHtml(r.simNumber || 'Not recorded')}</td>
           <td class="px-3 py-2.5 text-[11px] text-slate-600">${escHtml(r.focalPerson || '—')}<span class="block text-[10px] text-slate-400">${escHtml(r.networkProvider || '')}</span></td>
           <td class="px-3.5 py-2.5 text-right">
-            ${(getSavedSession()?.role === 'Supervisor')
+            ${(canEditData())
               ? `<button type="button" data-edit-dev="${i}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-200">Edit</button>`
-              : '<span class="text-[10px] font-medium text-slate-400">Supervisor only</span>'}
+              : '<span class="text-[10px] font-medium text-slate-400">Supervisor or Admin</span>'}
           </td>
         </tr>
       `).join('');
@@ -7073,7 +7083,7 @@ function getFilteredRecords(ignoreWeek = false) {
         <div class="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-bold uppercase tracking-wide text-teal-900">Facility &amp; Hardware Profile</span>
-            ${(getSavedSession()?.role === 'Supervisor') ? '<button type="button" id="toggleEditProfileBtn" class="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-50">Edit Profile</button>' : '<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500">View Only</span>'}
+            ${(canEditData()) ? '<button type="button" id="toggleEditProfileBtn" class="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-50">Edit Profile</button>' : '<span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500">View Only</span>'}
           </div>
           <div id="profileReadView" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
             <div><span class="block text-[10px] text-slate-500">Facility Name</span><span class="font-bold text-slate-900">${escHtml(prof.name)}</span></div>
@@ -7191,7 +7201,7 @@ function getFilteredRecords(ignoreWeek = false) {
       });
       document.getElementById('editFacilityProfileForm').addEventListener('submit', e => {
         e.preventDefault();
-        if (getSavedSession()?.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
+        if (!canEditData()) { showToast('Supervisor or Admin access required.'); return; }
         const all = loadFacilityProfiles();
         all[facilityName] = {
           ...(all[facilityName] || {}),
@@ -8524,7 +8534,7 @@ function getFilteredRecords(ignoreWeek = false) {
       });
       document.getElementById('deviceProfileForm').addEventListener('submit', async e => {
         e.preventDefault();
-        if (getSavedSession()?.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
+        if (!canEditData()) { showToast('Supervisor or Admin access required.'); return; }
         const oldKey = document.getElementById('devProfKey').value;
         const [oldFac, oldDev] = oldKey.split('::');
         const newFac = document.getElementById('devProfFacility').value.trim() || oldFac;
@@ -9208,8 +9218,8 @@ function getFilteredRecords(ignoreWeek = false) {
 
       document.getElementById('csvFileInput').addEventListener('change', async e => {
         const user = getSavedSession();
-        if (!user || user.role !== 'Supervisor') {
-          showToast('Only Supervisors can upload data files.');
+        if (!user || !canEditData(user)) {
+          showToast('Only Supervisors and Admins can upload data files.');
           e.target.value = '';
           return;
         }
@@ -9636,7 +9646,7 @@ function getFilteredRecords(ignoreWeek = false) {
 
       document.getElementById('xlsxImportBtn').addEventListener('click', async () => {
         const user = getSavedSession();
-        if (!user || user.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
+        if (!canEditData(user)) { showToast('Supervisor or Admin access required.'); return; }
         const selectedIdxs = Array.from(document.querySelectorAll('.xlsx-week-cb:checked')).map(cb => Number(cb.value));
         if (!selectedIdxs.length) { showToast('Select at least one week to import.'); return; }
 
@@ -10127,7 +10137,7 @@ function getFilteredRecords(ignoreWeek = false) {
 
       document.getElementById('rawDailyImportBtn').addEventListener('click', async () => {
         const user = getSavedSession();
-        if (!user || user.role !== 'Supervisor') { showToast('Supervisor access required.'); return; }
+        if (!canEditData(user)) { showToast('Supervisor or Admin access required.'); return; }
         const startDateStr = document.getElementById('rawDailyDate').value;
         const endDateStr = (document.getElementById('rawDailyEndDate')?.value || '').trim();
         const dateStr = endDateStr && endDateStr >= startDateStr ? endDateStr : startDateStr;
