@@ -1488,6 +1488,7 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
               <option value="kpi">Weekly KPI Report</option>
               <option value="mdm">Weekly MDM Report</option>
               <option value="perf">Facility Performance Indicator</option>
+              <option value="monthly">Monthly Performance Report</option>
               <option value="hub_queries">Hub Operations Queries Report</option>
             </select>
             <select id="reportKpiGroupBy" class="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-900 focus:border-teal-500 focus:outline-none">
@@ -1525,6 +1526,9 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
                 <button type="button" id="reportExportPdfBtn" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-rose-800 hover:bg-rose-50">
                   <i data-lucide="file-text" class="h-3.5 w-3.5"></i><span>PDF (.pdf)</span>
                 </button>
+                <button type="button" id="reportExportWordBtn" class="hidden w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-blue-800 hover:bg-blue-50">
+                  <i data-lucide="file-type" class="h-3.5 w-3.5"></i><span>Word (.docx)</span>
+                </button>
                 <button type="button" id="reportExportPngBtn" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">
                   <i data-lucide="image" class="h-3.5 w-3.5"></i><span>PNG (.png)</span>
                 </button>
@@ -1535,6 +1539,11 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
         <div id="reportMetaBanner" class="rounded-xl border border-teal-200 bg-teal-50/60 px-3.5 py-2 text-xs font-semibold text-teal-900 flex flex-wrap items-center justify-between gap-2">
           <span id="reportBannerTitle">mSupply synced Data</span>
           <span id="reportBannerCount" class="text-[11px] font-bold text-teal-700">0 rows</span>
+        </div>
+        <div id="monthlyControls" class="hidden rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap items-center gap-2.5 text-xs">
+          <label class="font-semibold text-slate-700">Month <select id="monthlyMonth" class="ml-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800"></select></label>
+          <label class="font-semibold text-slate-700">Compare with <select id="monthlyCompare" class="ml-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800"></select></label>
+          <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700"><input type="checkbox" id="monthlyCommonOnly" checked> Summary compares only sites in both months</label>
         </div>
         <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center gap-2.5 text-xs">
           <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Report Filters:</span>
@@ -1569,7 +1578,8 @@ const toDispensaryRows = rows => rows.filter(isDispensarySite).map(r => ({ ...r,
       </div>
 
       <!-- Pivot Table Container -->
-      <div id="reportPivotWrap" class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div id="monthlyPreview" class="hidden rounded-xl border border-slate-200 bg-white p-3"></div>
+        <div id="reportPivotWrap" class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div class="overflow-x-auto max-h-[540px]">
           <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
             <thead id="reportPivotHead" class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600 sticky top-0"></thead>
@@ -4843,7 +4853,776 @@ function getActivePeriodSummary(filtered) {
       };
     }
 
+    // === Monthly Performance report ===
+    const monthlyUi = { month: '', compare: 'auto', commonOnly: true };
+    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const HEALTH_UNIT_TYPES = ['chc', 'chp', 'mchp', 'clinic'];
+    const M_TEAL = '#0f766e', M_DARK = '#0f4c5c', M_GREY = '#b6c2cf', M_AMBER = '#b45309';
+    const WORD_LIB_URL = 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js';
+
+    // A week belongs to the month that holds most of its days
+    function monthOfRecord(r) {
+      const d = parseWeekStartDmy(r.week_start);
+      if (!d) return '';
+      const mid = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3);
+      return `${mid.getFullYear()}-${String(mid.getMonth() + 1).padStart(2, '0')}`;
+    }
+    const monthLabel = k => k ? `${MONTH_NAMES[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}` : '';
+    const previousCalendarMonth = k => {
+      const d = new Date(Number(k.slice(0, 4)), Number(k.slice(5)) - 2, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const siteKeyOf = device => waKey(registerSiteName(device) || dispensaryName(device));
+    const round1 = v => Math.round(v * 10) / 10;
+    const mean = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
+    const fmtCell = v => v === null || v === undefined || v === '' ? 'n/a' : typeof v === 'number' ? v.toLocaleString('en-GB') : String(v);
+    const signed = v => v === null || v === undefined ? 'n/a' : `${v > 0 ? '+' : ''}${v}`;
+
+    // Weeks per month come from every upload, so a filter does not change the number of weeks
+    function monthlyIndex() {
+      const months = new Map();
+      for (const r of state.records) {
+        if (isTrainingDevice(r.device_name, r.Facility_Name)) continue;
+        const k = monthOfRecord(r);
+        if (!k) continue;
+        if (!months.has(k)) months.set(k, { weeks: new Set(), mdmWeeks: new Set() });
+        const m = months.get(k);
+        m.weeks.add(r.week_label);
+        if (Number(r.mdm_usage_days) > 0 || r.mdm_last_used) m.mdmWeeks.add(r.week_label);
+      }
+      return months;
+    }
+
+    // Region, district, type and site filters apply. The period filters do not
+    function monthlyRecords() {
+      const rf = state.reportFilters;
+      const saved = { periodType: rf.periodType, relativePeriod: rf.relativePeriod };
+      rf.periodType = 'relative';
+      rf.relativePeriod = 'ALL';
+      try { return getReportFilteredRecords(); } finally { Object.assign(rf, saved); }
+    }
+
+    // mdmWeeks holds the weeks with an MDM upload. Other weeks do not count against device use
+    function monthSites(records, month, nWeeks, useMdm, mdmWeeks) {
+      const sites = new Map();
+      for (const r of records) {
+        if (monthOfRecord(r) !== month) continue;
+        const key = siteKeyOf(r.device_name);
+        if (!sites.has(key)) sites.set(key, { key, weeks: new Map(), at: -1, r });
+        const s = sites.get(key);
+        const at = parseWeekStartDmy(r.week_start).getTime();
+        if (at >= s.at) { s.at = at; s.r = r; }
+        const w = s.weeks.get(r.week_label) || { sync: 0, mdm: 0, rx: 0, stk: 0, adj: 0, ord: 0, inv: 0 };
+        w.sync = Math.max(w.sync, Math.min(7, Number(r.total_days_sync) || 0));
+        w.mdm = Math.max(w.mdm, Math.min(7, Number(r.mdm_usage_days) || 0));
+        w.rx += Number(r.rx_count) || 0;
+        w.stk += Number(r.stocktake) || 0;
+        w.adj += Number(r.inv_adj) || 0;
+        w.ord += Number(r.int_order) || 0;
+        w.inv += Number(r.sup_inv) || 0;
+        s.weeks.set(r.week_label, w);
+      }
+      for (const s of sites.values()) {
+        const weeks = [...s.weeks.values()];
+        const total = f => weeks.reduce((a, w) => a + w[f], 0);
+        s.present = weeks.length;
+        ['sync', 'mdm', 'rx', 'stk', 'adj', 'ord', 'inv'].forEach(f => { s[f] = total(f); });
+        s.avgSync = s.sync / s.present;
+        s.mdmN = [...s.weeks.keys()].filter(w => mdmWeeks.has(w)).length;
+        s.avgMdm = s.mdmN ? s.mdm / s.mdmN : 0;
+        s.rxWeeks = weeks.filter(w => w.rx > 0).length;
+        s.txWeeks = weeks.filter(w => w.stk + w.adj + w.ord + w.inv > 0).length;
+        s.pSync = Math.round(s.avgSync / 7 * 40);
+        s.pUse = useMdm && s.mdmN ? Math.round(s.avgMdm / 7 * 30) : null;
+        s.pTx = Math.round(Math.min(1, s.rxWeeks / nWeeks) * 15 + Math.min(1, s.txWeeks / nWeeks) * 15);
+        // Without MDM data the other 70 points are scaled to 100
+        s.score = s.pUse === null ? Math.round((s.pSync + s.pTx) * 100 / 70) : s.pSync + s.pUse + s.pTx;
+        s.eligible = s.present >= Math.ceil(nWeeks / 2);
+      }
+      return sites;
+    }
+
+    function monthMeasures(sites, nWeeks, useMdm) {
+      const list = [...sites.values()];
+      if (!list.length) return null;
+      const sum = f => list.reduce((a, s) => a + s[f], 0);
+      const share = f => round1(list.filter(f).length / list.length * 100);
+      const siteWeeks = sum('present');
+      const mdmSiteWeeks = sum('mdmN');
+      return {
+        sites: list.length,
+        syncing: share(s => s.sync > 0),
+        days: round1(sum('sync') / siteWeeks),
+        mdm: useMdm && mdmSiteWeeks ? round1(sum('mdm') / mdmSiteWeeks) : null,
+        rx: round1(sum('rx') / nWeeks),
+        stk: round1(sum('stk') / nWeeks),
+        adj: round1(sum('adj') / nWeeks),
+        ord: round1(sum('ord') / nWeeks),
+        inv: round1(sum('inv') / nWeeks),
+        silent: list.filter(s => !s.sync).length,
+        daysPct: Math.round(sum('sync') / siteWeeks / 7 * 100),
+        mdmPct: useMdm && mdmSiteWeeks ? Math.round(sum('mdm') / mdmSiteWeeks / 7 * 100) : null,
+        rxSites: Math.round(share(s => s.rx > 0)),
+        txSites: Math.round(share(s => s.stk + s.adj + s.ord + s.inv > 0)),
+        score: Math.round(mean(list.filter(s => s.eligible).map(s => s.score)))
+      };
+    }
+
+    function compareValues(prev, cur, lowerIsBetter) {
+      if (prev === null || cur === null || prev === undefined || cur === undefined) return { change: 'n/a', good: null, result: 'n/a' };
+      if (prev === 0) {
+        if (cur === 0) return { change: '0%', good: 0, result: 'No change' };
+        return { change: 'n/a', good: null, result: (cur > 0) !== !!lowerIsBetter ? 'Improved' : 'Declined' };
+      }
+      const ch = round1((cur - prev) / prev * 100);
+      const good = lowerIsBetter ? -ch : ch;
+      return { change: `${signed(ch)}%`, pct: ch, good, result: good >= 5 ? 'Improved' : good <= -5 ? 'Declined' : 'No change' };
+    }
+
+    // Groups eligible sites (one site, one hospital or one district per entry) and ranks them
+    function rankGroups(sites, pick, groupKey, name, extra, minSites = 1) {
+      const groups = new Map();
+      for (const s of sites.values()) {
+        if (!s.eligible || !pick(s)) continue;
+        const k = groupKey(s);
+        if (!k) continue;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(s);
+      }
+      return [...groups.entries()].filter(([, l]) => l.length >= minSites).map(([k, l]) => {
+        const pSync = Math.round(mean(l.map(s => s.pSync)));
+        const used = l.filter(s => s.pUse !== null);
+        const pUse = used.length ? Math.round(mean(used.map(s => s.pUse))) : null;
+        const pTx = Math.round(mean(l.map(s => s.pTx)));
+        const score = used.length === l.length ? pSync + pUse + pTx : Math.round(mean(l.map(s => s.score)));
+        return { key: k, name: name(l[0]), extra: extra(l), pSync, pUse, pTx, score, avgSync: mean(l.map(s => s.avgSync)), rx: l.reduce((a, s) => a + s.rx, 0) };
+      }).sort((a, b) => b.score - a.score || b.avgSync - a.avgSync || b.rx - a.rx || a.name.localeCompare(b.name));
+    }
+
+    const siteType = s => String(s.r.Facility_Type || 'Hospital').trim().toLowerCase();
+    const siteDevice = s => dispensaryName(s.r.device_name).replace(/^wau[\s_-]*/i, '');
+
+    function silentRows(records, sites, month) {
+      const history = new Map();
+      for (const r of records) {
+        const m = monthOfRecord(r);
+        if (!m || m > month) continue;
+        const key = siteKeyOf(r.device_name);
+        if (!history.has(key)) history.set(key, new Map());
+        const weeks = history.get(key);
+        const w = weeks.get(r.week_label) || { label: r.week_label, at: parseWeekStartDmy(r.week_start).getTime(), sync: 0 };
+        w.sync += Number(r.total_days_sync) || 0;
+        weeks.set(r.week_label, w);
+      }
+      const names = {};
+      for (const s of sites.values()) names[s.r.Facility_Name] = (names[s.r.Facility_Name] || 0) + 1;
+      const calls = [...(loadHubOps().followups || [])].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || b.id - a.id);
+      const byDevice = new Map(), byFacility = new Map();
+      for (const f of calls) {
+        const text = String(f.facility || '');
+        const tail = text.includes(' - ') ? text.slice(text.indexOf(' - ') + 3) : '';
+        const key = tail ? siteKeyOf(tail) : '';
+        if (key && !byDevice.has(key)) byDevice.set(key, f);
+        if (!byFacility.has(text)) byFacility.set(text, f);
+      }
+      return [...sites.values()].filter(s => !s.sync).map(s => {
+        const weeks = [...history.get(s.key).values()].sort((a, b) => b.at - a.at);
+        let n = 0;
+        while (n < weeks.length && !weeks[n].sync) n++;
+        const call = byDevice.get(s.key) || (names[s.r.Facility_Name] === 1 ? byFacility.get(s.r.Facility_Name) : null);
+        const note = call ? `${call.date || ''}: ${call.outcome || call.status || ''}` : 'None recorded';
+        return {
+          site: s.r.Facility_Name, device: siteDevice(s), district: s.r.District || '', weeks: n,
+          last: n < weeks.length ? weeks[n].label : 'No sync in loaded weeks',
+          call: note.length > 90 ? note.slice(0, 87) + '...' : note
+        };
+      }).sort((a, b) => b.weeks - a.weeks || a.district.localeCompare(b.district) || a.site.localeCompare(b.site));
+    }
+
+    function monthlyFilterText() {
+      const rf = state.reportFilters;
+      const siteNames = { HIV: 'HIV', TB: 'TB', NON_HIV_TB: 'Non HIV and TB', DISPENSARY: 'Dispensary' };
+      return [
+        rf.regions.length ? rf.regions.join(', ') : '',
+        rf.districts.length ? rf.districts.join(', ') : 'All districts',
+        rf.facilityTypes.length ? rf.facilityTypes.join(', ') : 'All facility types',
+        rf.sites.length ? rf.sites.map(s => siteNames[s] || s).join(', ') + ' sites' : 'All sites'
+      ].filter(Boolean).join(' · ');
+    }
+
+    function monthlySelection() {
+      const months = monthlyIndex();
+      const keys = [...months.keys()].sort();
+      if (!months.has(monthlyUi.month)) monthlyUi.month = keys[keys.length - 1] || '';
+      const month = monthlyUi.month;
+      let compare = monthlyUi.compare;
+      if (compare === 'auto') compare = months.has(previousCalendarMonth(month || '2000-01')) ? previousCalendarMonth(month) : 'none';
+      if (compare !== 'none' && (!months.has(compare) || compare >= month)) compare = 'none';
+      return { months, keys, month, compare };
+    }
+
+    // One model feeds the screen, PDF, Word and Excel, so all four show the same figures
+    function buildMonthlyModel() {
+      const { months, keys, month, compare } = monthlySelection();
+      if (!month) return null;
+      const records = monthlyRecords();
+      const hasPrev = compare !== 'none';
+      const info = months.get(month), prevInfo = hasPrev ? months.get(compare) : null;
+      const n = info.weeks.size, pn = hasPrev ? prevInfo.weeks.size : 0;
+      // Both months must have MDM data, or neither is scored on device use
+      const useMdm = info.mdmWeeks.size > 0 && (!hasPrev || prevInfo.mdmWeeks.size > 0);
+      const cur = monthSites(records, month, n, useMdm, info.mdmWeeks);
+      if (!cur.size) return null;
+      const prev = hasPrev ? monthSites(records, compare, pn, useMdm, prevInfo.mdmWeeks) : new Map();
+      const only = (a, b) => new Map([...a].filter(([k]) => b.has(k)));
+      const common = only(cur, prev);
+      const useCommon = hasPrev && monthlyUi.commonOnly;
+      const curSet = useCommon ? common : cur;
+      const a = hasPrev ? monthMeasures(useCommon ? only(prev, cur) : prev, pn, useMdm) : null;
+      const b = monthMeasures(curSet, n, useMdm);
+      if (!b) return null;
+      const mName = monthLabel(month), pName = hasPrev ? monthLabel(compare) : '';
+
+      const M = [['Sites syncing (%)', 'syncing'], ['Days synced per site per week', 'days'], ['MDM usage days per site per week', 'mdm'],
+        ['Prescriptions per week', 'rx'], ['Stocktakes per week', 'stk'], ['Inventory adjustments per week', 'adj'],
+        ['Internal orders per week', 'ord'], ['Supplier invoices per week', 'inv'], ['Silent sites (no sync all month)', 'silent', true]];
+      const measures = M.map(([label, f, lower]) => ({ label, lower, prev: a ? a[f] : null, cur: b[f], ...compareValues(a ? a[f] : null, b[f], lower) }));
+      const count = v => measures.filter(x => x.result === v).length;
+      const improved = count('Improved'), declined = count('Declined'), same = count('No change');
+      const overall = !a ? 'No comparison' : improved > declined ? 'Improved' : declined > improved ? 'Declined' : 'No change';
+
+      const sections = [];
+      const cards = [
+        { label: 'Overall result', value: overall, sub: a ? `${improved} improved, ${declined} declined, ${same} unchanged` : 'No earlier month selected', tone: overall },
+        { label: 'Sites syncing', value: `${Math.round(b.syncing)}%`, sub: a ? `${signed(Math.round(b.syncing) - Math.round(a.syncing))} points on ${pName}` : `${b.sites} sites` },
+        { label: 'Average site score', value: String(b.score), sub: a ? `${signed(b.score - a.score)} points on ${pName}` : 'Out of 100' },
+        { label: 'Silent sites', value: fmtCell(b.silent), sub: a ? `${fmtCell(a.silent)} in ${pName}` : 'No sync all month' }
+      ];
+
+      sections.push({ title: 'Summary', blocks: [
+        a ? { t: 'table', head: ['Measure', pName, mName, 'Change', 'Result'], w: [36, 18, 18, 12, 16], badge: 4,
+          rows: measures.map(x => [x.label, x.prev, x.cur, x.change, x.result]) }
+          : { t: 'table', head: ['Measure', mName], w: [70, 30], rows: measures.map(x => [x.label, x.cur]) },
+        { t: 'p', text: [a ? 'Improved or declined means a change of 5% or more. For silent sites, a fall is an improvement.' : '', useMdm ? '' : 'MDM data is missing for a month in this report, so device use is left out and scores are scaled from 70 points to 100.'].filter(Boolean).join(' ') }
+      ] });
+
+      const obs = [];
+      if (a) {
+        const rated = measures.filter(x => x.good !== null).sort((x, y) => y.good - x.good);
+        const describe = x => `${x.label.toLowerCase()} ${x.pct > 0 ? 'rose' : 'fell'} by ${Math.abs(x.pct)}%, from ${fmtCell(x.prev)} to ${fmtCell(x.cur)}`;
+        if (rated.length && rated[0].good >= 5) obs.push(`Largest improvement: ${describe(rated[0])}.`);
+        const worst = rated[rated.length - 1];
+        if (worst && worst.good <= -5) obs.push(`Largest decline: ${describe(worst)}.`);
+        const resumed = [...common.values()].filter(s => s.sync && !prev.get(s.key).sync).length;
+        const newly = [...common.values()].filter(s => !s.sync && prev.get(s.key).sync).length;
+        obs.push(`Sites that resumed syncing: ${resumed}. Sites that became silent: ${newly}.`);
+      } else {
+        obs.push(`${b.silent} of ${b.sites} sites did not sync at all in ${mName}.`);
+        obs.push('No earlier month is selected, so this report shows no improvement or decline.');
+      }
+      if (n < 3 || (a && pn !== n)) obs.push(`Read with care: ${mName} has ${n} uploaded week${n > 1 ? 's' : ''}${a ? ` and ${pName} has ${pn}` : ''}.`);
+      const gaps = !useMdm ? [] : [[mName, info], ...(a ? [[pName, prevInfo]] : [])].filter(([, m]) => m.mdmWeeks.size < m.weeks.size);
+      gaps.forEach(([name, m]) => obs.push(`Device use for ${name} comes from ${m.mdmWeeks.size} of ${m.weeks.size} weeks. The other ${m.weeks.size - m.mdmWeeks.size === 1 ? 'week has' : 'weeks have'} no MDM data.`));
+      sections.push({ title: 'Key observations', blocks: [{ t: 'ul', items: obs }] });
+
+      // Charts
+      const rates = [['Sites|syncing', 'syncing'], ['Days synced|(% of week)', 'daysPct'], ['Device use|(% of week)', 'mdmPct'], ['Sites with|prescriptions', 'rxSites'], ['Sites with stock|transactions', 'txSites']]
+        .filter(([, f]) => b[f] !== null).map(([l, f]) => [l, a ? Math.round(a[f]) : null, Math.round(b[f])]);
+      const legend = a ? `Grey: ${pName}. Teal: ${mName}.` : `Teal: ${mName}.`;
+      const charts = [
+        { t: 'h', text: 'Performance rates (%)' }, { t: 'p', text: legend }, { t: 'chart', ...chartPairs(rates) },
+        { t: 'h', text: 'Transactions per week' },
+        { t: 'chart', ...chartMinis([['Prescriptions', 'rx'], ['Stocktakes', 'stk'], ['Adjustments', 'adj'], ['Internal orders', 'ord']].map(([l, f]) => [l, a ? Math.round(a[f]) : null, Math.round(b[f])])) }
+      ];
+      const trend = keys.filter(k => k <= month).slice(-6).map(k => {
+        const m = months.get(k);
+        const mdm = m.mdmWeeks.size > 0;
+        const t = monthMeasures(monthSites(records, k, m.weeks.size, mdm, m.mdmWeeks), m.weeks.size, mdm);
+        return t ? { label: `${MONTH_NAMES[Number(k.slice(5)) - 1].slice(0, 3)} ${k.slice(2, 4)}`, sync: Math.round(t.syncing), score: t.score, mdm } : null;
+      }).filter(Boolean);
+      if (trend.length > 1) charts.push({ t: 'h', text: 'Monthly trend' },
+        { t: 'p', text: `Solid teal: sites syncing (%). Dashed brown: average site score.${trend.every(t => t.mdm) ? '' : ' Months without MDM data are scored without device use.'}` },
+        { t: 'chart', ...chartTrend(trend) });
+      sections.push({ title: 'Monthly comparison charts', brk: true, blocks: charts });
+
+      // Best performers
+      const byFacility = s => s.r.Facility_Name;
+      const unitCounts = {};
+      for (const s of cur.values()) unitCounts[byFacility(s)] = (unitCounts[byFacility(s)] || 0) + 1;
+      const specs = [
+        ['Best facility', 'Best performing facility (hospitals excluded)', 'Facility', 'District',
+          s => HEALTH_UNIT_TYPES.includes(siteType(s)), s => s.key,
+          s => unitCounts[byFacility(s)] > 1 ? `${byFacility(s)} (${siteDevice(s)})` : byFacility(s), l => l[0].r.District || '', 1],
+        ['Best district', 'Best performing district', 'District', 'Sites scored',
+          () => true, s => /^unassigned$/i.test(s.r.District || '') ? '' : s.r.District, s => s.r.District, l => l.length, 3],
+        ['Best hospital', 'Best performing hospital', 'Hospital', 'District',
+          s => siteType(s) === 'hospital', byFacility, byFacility, l => l[0].r.District || '', 1],
+        ['Best dispensary site', 'Best performing dispensary site', 'Dispensary site', 'District',
+          s => isDispensarySite(s.r), s => s.key, s => siteDevice(s), l => l[0].r.District || '', 1]
+      ];
+      const wins = [], rankBlocks = [];
+      for (const [short, title, col, second, pick, key, name, extra, min] of specs) {
+        const ranked = rankGroups(cur, pick, key, name, extra, min);
+        const before = new Map(rankGroups(prev, pick, key, name, extra, min).map(x => [x.key, x.score]));
+        const top = ranked[0];
+        wins.push({ label: short, value: top ? top.name : 'None', sub: top ? `${top.score} / 100 · ${second === 'District' ? top.extra : top.extra + ' sites'}` : 'No site matches the filters', note: top && before.has(top.key) ? `${signed(top.score - before.get(top.key))} points on ${pName}` : '' });
+        rankBlocks.push({ t: 'h', text: title });
+        rankBlocks.push(ranked.length
+          ? { t: 'table', head: ['Rank', col, second, 'Sync (40)', 'Use (30)', 'Transactions (30)', 'Score'], w: [7, 31, 18, 11, 10, 14, 9],
+              rows: ranked.slice(0, 3).map((x, i) => [i + 1, x.name, x.extra, x.pSync, x.pUse, x.pTx, x.score]) }
+          : { t: 'p', text: min > 1 ? `No district has ${min} or more ranked sites under these filters.` : 'No site matches the current filters.' });
+      }
+      sections.push({ title: 'Best performers of the month', brk: true, blocks: [{ t: 'cards', items: wins }, ...rankBlocks] });
+
+      // Districts
+      const districtStats = sites => {
+        const g = new Map();
+        for (const s of sites.values()) {
+          if (!s.eligible) continue;
+          const d = s.r.District || 'Not recorded';
+          if (!g.has(d)) g.set(d, []);
+          g.get(d).push(s);
+        }
+        return new Map([...g].map(([d, l]) => [d, {
+          sites: l.length, sync: Math.round(l.reduce((x, s) => x + s.sync, 0) / l.reduce((x, s) => x + s.present, 0) / 7 * 100), score: Math.round(mean(l.map(s => s.score)))
+        }]));
+      };
+      const dNow = districtStats(cur), dPrev = districtStats(prev);
+      const dRows = [...dNow].sort((x, y) => y[1].score - x[1].score || x[0].localeCompare(y[0])).map(([d, v]) => {
+        const p = dPrev.get(d);
+        return [d, v.sites, p ? p.sync : null, v.sync, p ? p.score : null, v.score, compareValues(p ? p.score : null, v.score).result];
+      });
+      if (dRows.length) sections.push({ title: 'District performance', brk: true, blocks: [
+        { t: 'p', text: `Average site score. ${legend}` },
+        { t: 'chart', ...chartDistricts(dRows.map(r => [r[0], r[4], r[5]])) },
+        a ? { t: 'table', head: ['District', 'Sites', 'Sync, previous (%)', 'Sync, this month (%)', 'Score previous', 'Score this month', 'Result'], w: [24, 8, 14, 14, 12, 12, 16], badge: 6, rows: dRows }
+          : { t: 'table', head: ['District', 'Sites', 'Sync (%)', 'Average score'], w: [46, 18, 18, 18], rows: dRows.map(r => [r[0], r[1], r[3], r[5]]) }
+      ] });
+
+      if (a) {
+        const moved = [...cur.values()].filter(s => s.eligible && prev.get(s.key) && prev.get(s.key).eligible)
+          .map(s => ({ s, was: prev.get(s.key).score, now: s.score, d: s.score - prev.get(s.key).score }));
+        const rows = list => list.slice(0, 10).map(x => [unitCounts[byFacility(x.s)] > 1 ? siteDevice(x.s) : byFacility(x.s), x.s.r.District || '', x.was, x.now, signed(x.d)]);
+        const up = moved.filter(x => x.d > 0).sort((x, y) => y.d - x.d || y.now - x.now);
+        const down = moved.filter(x => x.d < 0).sort((x, y) => x.d - y.d || x.now - y.now);
+        const table = list => list.length ? { t: 'table', head: ['Site', 'District', pName, mName, 'Change'], w: [36, 24, 14, 14, 12], rows: rows(list) } : { t: 'p', text: 'None.' };
+        sections.push({ title: 'Most improved and most declined sites', blocks: [
+          { t: 'h', text: 'Most improved (top 10)' }, table(up), { t: 'h', text: 'Most declined (top 10)' }, table(down)
+        ] });
+      }
+
+      const silent = silentRows(records, cur, month);
+      const silentHead = ['Site', 'District', 'Weeks silent', 'Last synced', 'Last follow-up'];
+      sections.push({ title: 'Silent sites needing follow-up', brk: true, blocks: silent.length ? [
+        { t: 'p', text: silent.length > 30 ? `Showing the 30 silent longest, out of ${silent.length}. The Excel export lists all of them.` : `${silent.length} site${silent.length > 1 ? 's' : ''} did not sync in ${mName}.` },
+        { t: 'table', head: silentHead, w: [28, 18, 9, 17, 28], rows: silent.slice(0, 30).map(x => [unitCounts[x.site] > 1 ? `${x.site} (${x.device})` : x.site, x.district, x.weeks, x.last, x.call]) }
+      ] : [{ t: 'p', text: `Every site synced at least once in ${mName}.` }] });
+
+      sections.push({ title: 'Comments and actions', blocks: [
+        { t: 'table', head: ['Issue', 'Action', 'Responsible', 'Due date'], w: [35, 35, 17, 13], blank: true, rows: Array.from({ length: 4 }, () => ['', '', '', '']) }
+      ] });
+
+      const session = getSavedSession() || {};
+      const today = new Date();
+      const todayText = `${today.getDate()} ${MONTH_NAMES[today.getMonth()]} ${today.getFullYear()}`;
+      const method = [
+        ['Sync', 40, 'Average days synced per week, divided by 7, times 40'],
+        ['Device use', 30, 'Average MDM usage days per week, divided by 7, times 30'],
+        ['Prescriptions', 15, "Share of the month's weeks with at least one prescription, times 15"],
+        ['Stock transactions', 15, 'Share of weeks with a stocktake, adjustment, internal order or supplier invoice, times 15']
+      ];
+      sections.push({ title: 'How scores are calculated', blocks: [
+        { t: 'table', head: ['Part', 'Points', 'Calculation'], w: [22, 9, 69], rows: method },
+        { t: 'ul', items: [
+          "A site needs data in at least half of the month's uploaded weeks to be ranked.",
+          'Best facility covers CHCs, CHPs, MCHPs and clinics. Hospitals and their dispensaries are ranked separately.',
+          'Hospital scores are the average of their sites.',
+          'A district needs at least 3 ranked sites.',
+          'Ties are broken by days synced, then by prescriptions.',
+          'A week that crosses two months counts in the month with most of its days.',
+          'A week with no MDM upload is left out of device use. A site with no MDM week is scored on the other 70 points, scaled to 100.'
+        ] },
+        { t: 'sign', lines: [`Prepared by: ${session.displayName || session.username || 'Not recorded'}    Date: ${todayText}`, 'Reviewed by: ______________________    Date: ______________'] }
+      ] });
+
+      const allSites = [...cur.values()].sort((x, y) => y.score - x.score || x.r.Facility_Name.localeCompare(y.r.Facility_Name)).map(s => {
+        const p = prev.get(s.key);
+        return [s.r.Facility_Name, siteDevice(s), s.r.Facility_Type || 'Hospital', s.r.District || '', s.present, s.sync, s.pUse === null ? null : s.mdm, s.rx, s.stk, s.adj, s.ord, s.inv, s.pSync, s.pUse, s.pTx, s.score, p ? p.score : null, s.eligible ? 'Yes' : 'No'];
+      });
+
+      return {
+        kicker: 'Ministry of Health, Sierra Leone · Directorate of Pharmaceutical Services',
+        title: 'Open mSupply monthly performance report',
+        meta: `${mName}${a ? `, compared with ${pName}` : ''} · ${monthlyFilterText()} · ${n} week${n > 1 ? 's' : ''} this month${a ? `, ${pn} previous` : ''} · ${curSet.size} sites${a ? (useCommon ? ' compared (in both months)' : ' this month') : ''}`,
+        fileName: `msupply_monthly_${month}`,
+        cards, sections, silentHead, silentAll: silent.map(x => [x.site, x.device, x.district, x.weeks, x.last, x.call]),
+        allSites, allHead: ['Facility', 'Site', 'Type', 'District', 'Weeks with data', 'Days synced', 'MDM days', 'Prescriptions', 'Stocktakes', 'Adjustments', 'Internal orders', 'Supplier invoices', 'Sync (40)', 'Use (30)', 'Transactions (30)', 'Score', 'Previous score', 'Ranked']
+      };
+    }
+
+    // Charts are drawn on a canvas so the same picture goes to the screen, PDF and Word
+    function newCanvas(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w * 2; c.height = h * 2;
+      const g = c.getContext('2d');
+      g.scale(2, 2);
+      g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+      const text = (s, x, y, o = {}) => {
+        g.fillStyle = o.color || '#1e293b'; g.font = `${o.size || 10}px Arial, Helvetica, sans-serif`; g.textAlign = o.align || 'center';
+        g.fillText(String(s), x, y);
+      };
+      const rect = (x, y, rw, rh, color) => { g.fillStyle = color; g.fillRect(x, y, rw, rh); };
+      const line = (x1, y1, x2, y2, color) => { g.strokeStyle = color; g.lineWidth = 1; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+      return { g, text, rect, line, done: () => ({ img: c.toDataURL('image/png'), w, h }) };
+    }
+
+    function chartPairs(data) {
+      const W = 680, H = 200, base = H - 34, top = 14, c = newCanvas(W, H);
+      for (const t of [0, 25, 50, 75, 100]) {
+        const y = base - (base - top) * t / 100;
+        c.line(30, y, W, y, '#e2e8f0'); c.text(t, 24, y + 3, { align: 'right', color: '#64748b', size: 9 });
+      }
+      const step = (W - 34) / data.length;
+      data.forEach(([label, a, b], i) => {
+        const x = 34 + i * step + step / 2;
+        [[a === null ? null : -27, a, M_GREY], [a === null ? -13 : 2, b, M_TEAL]].forEach(([dx, v, color]) => {
+          if (dx === null) return;
+          const h = (base - top) * v / 100;
+          c.rect(x + dx, base - h, 25, h, color); c.text(v, x + dx + 12.5, base - h - 3, { size: 9 });
+        });
+        label.split('|').forEach((part, j) => c.text(part, x, base + 12 + j * 11, { color: '#334155' }));
+      });
+      return c.done();
+    }
+
+    function chartMinis(data) {
+      const W = 680, H = 120, cell = W / data.length, c = newCanvas(W, H);
+      data.forEach(([title, a, b], i) => {
+        const x = i * cell, max = Math.max(a || 0, b, 1);
+        c.text(title, x + cell / 2, 12, { size: 10.5 });
+        [[a === null ? null : 40, a, M_GREY], [a === null ? 64 : 92, b, M_TEAL]].forEach(([dx, v, color]) => {
+          if (dx === null) return;
+          const h = 74 * v / max;
+          c.rect(x + dx, 108 - h, 38, h, color); c.text(v.toLocaleString('en-GB'), x + dx + 19, 104 - h);
+        });
+        c.line(x + 20, 108, x + cell - 20, 108, '#94a3b8');
+      });
+      return c.done();
+    }
+
+    function chartTrend(data) {
+      const W = 680, H = 170, c = newCanvas(W, H);
+      const X = i => 60 + i * ((W - 90) / Math.max(1, data.length - 1)), Y = v => 140 - v * 1.2;
+      for (const t of [0, 25, 50, 75, 100]) { c.line(30, Y(t), W - 10, Y(t), '#e2e8f0'); c.text(t, 24, Y(t) + 3, { align: 'right', color: '#64748b', size: 9 }); }
+      [['sync', M_TEAL, [], -7], ['score', M_AMBER, [5, 3], 14]].forEach(([f, color, dash, dy]) => {
+        c.g.setLineDash(dash); c.g.strokeStyle = color; c.g.lineWidth = 2.2; c.g.beginPath();
+        data.forEach((d, i) => i ? c.g.lineTo(X(i), Y(d[f])) : c.g.moveTo(X(i), Y(d[f])));
+        c.g.stroke(); c.g.setLineDash([]);
+        data.forEach((d, i) => { c.rect(X(i) - 2.5, Y(d[f]) - 2.5, 5, 5, color); c.text(d[f], X(i), Y(d[f]) + dy, { color, size: 9 }); });
+      });
+      data.forEach((d, i) => c.text(d.label, X(i), 162, { color: '#334155' }));
+      return c.done();
+    }
+
+    function chartDistricts(data) {
+      const step = data.some(d => d[1] !== null) ? 23 : 18;
+      const W = 680, H = data.length * step + 8, c = newCanvas(W, H), left = 165, scale = (W - left - 30) / 100;
+      data.forEach(([name, a, b], i) => {
+        const y = 6 + i * step;
+        c.text(name.replace(/ District$/, ''), 0, y + 14, { align: 'left' });
+        if (a !== null) { c.rect(left, y, a * scale, 9, M_GREY); c.text(a, left + a * scale + 4, y + 8, { align: 'left', size: 9 }); }
+        const at = a === null ? y + 6 : y + 10;
+        c.rect(left, at, b * scale, 9, M_TEAL); c.text(b, left + b * scale + 4, at + 8, { align: 'left', size: 9 });
+      });
+      return c.done();
+    }
+
+    const BADGE = { Improved: ['#dcfce7', '#166534'], Declined: ['#fee2e2', '#991b1b'], 'No change': ['#eef2f7', '#475569'] };
+
+    function monthlyHtml(m) {
+      const e = escHtml;
+      const box = (c, top) => `<div style="flex:1 1 150px;border:1px solid #dbe3ea;border-radius:8px;padding:8px 10px;${top ? `border-top:4px solid ${M_TEAL};` : ''}">
+        <div style="font-size:11px;color:#64748b">${e(c.label)}</div>
+        <div style="font-size:${top ? 13 : 20}px;font-weight:700;color:${c.tone && BADGE[c.tone] ? BADGE[c.tone][1] : M_DARK}">${e(c.value)}</div>
+        <div style="font-size:11px;color:#475569">${e(c.sub)}</div>${c.note ? `<div style="font-size:11px;color:#475569">${e(c.note)}</div>` : ''}</div>`;
+      const block = b => {
+        if (b.t === 'h') return `<h4 style="font-size:12px;font-weight:700;margin:12px 0 4px">${e(b.text)}</h4>`;
+        if (b.t === 'p') return `<p style="font-size:11px;color:#475569;margin:6px 0">${e(b.text)}</p>`;
+        if (b.t === 'ul') return `<ul style="list-style:disc;padding-left:18px;font-size:12px">${b.items.map(i => `<li>${e(i)}</li>`).join('')}</ul>`;
+        if (b.t === 'chart') return `<img src="${b.img}" alt="Comparison chart" style="display:block;width:100%;max-width:${b.w}px">`;
+        if (b.t === 'cards') return `<div style="display:flex;flex-wrap:wrap;gap:8px">${b.items.map(c => box(c, true)).join('')}</div>`;
+        if (b.t === 'sign') return b.lines.map(l => `<p style="font-size:12px;margin-top:14px;white-space:pre-wrap">${e(l)}</p>`).join('');
+        return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11.5px">
+          <thead><tr>${b.head.map(h => `<th style="background:#e6f2f1;text-align:left;padding:4px 6px">${e(h)}</th>`).join('')}</tr></thead>
+          <tbody>${b.rows.map(r => `<tr>${r.map((v, i) => {
+            const tone = i === b.badge && BADGE[v];
+            return `<td style="border-bottom:1px solid #dbe3ea;padding:4px 6px;height:24px">${tone ? `<span style="background:${tone[0]};color:${tone[1]};font-weight:700;border-radius:8px;padding:1px 7px;white-space:nowrap">${e(v)}</span>` : b.blank ? '' : e(fmtCell(v))}</td>`;
+          }).join('')}</tr>`).join('')}</tbody></table></div>`;
+      };
+      return `<div style="background:${M_DARK};color:#fff;border-radius:8px;padding:14px 16px">
+          <div style="font-size:11px;color:#d5e8ea">${e(m.kicker)}</div><div style="font-size:19px;font-weight:700;margin:3px 0">${e(m.title)}</div>
+          <div style="font-size:11px;color:#d5e8ea">${e(m.meta)}</div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${m.cards.map(c => box(c)).join('')}</div>
+        ${m.sections.map((s, i) => `<h3 style="font-size:14px;font-weight:700;color:${M_DARK};border-bottom:2px solid ${M_TEAL};padding-bottom:3px;margin:18px 0 8px">${i + 1}. ${e(s.title)}</h3>${s.blocks.map(block).join('')}`).join('')}`;
+    }
+
+    function monthlyPdf(m) {
+      const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const L = 15, W = 180, BOTTOM = 281;
+      let y = 15;
+      const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+      const need = h => { if (y + h > BOTTOM) { doc.addPage(); y = 15; } };
+      const write = (s, x, o = {}) => {
+        doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size || 9.5); doc.setTextColor(...rgb(o.color || '#1e293b'));
+        doc.text(s, x, o.y ?? y);
+      };
+      const wrap = (s, width, size) => { doc.setFontSize(size); return doc.splitTextToSize(s, width); };
+
+      const meta = wrap(m.meta, W - 10, 9);
+      const bandH = 20 + meta.length * 4;
+      doc.setFillColor(...rgb(M_DARK)); doc.roundedRect(L, y, W, bandH, 2, 2, 'F');
+      write(m.kicker, L + 5, { size: 9, color: '#d5e8ea', y: y + 7 });
+      write(m.title, L + 5, { size: 17, bold: true, color: '#ffffff', y: y + 15 });
+      write(meta, L + 5, { size: 9, color: '#d5e8ea', y: y + 21 });
+      y += bandH + 4;
+
+      const cardRow = (items, top) => {
+        const gap = 3, cw = (W - gap * (items.length - 1)) / items.length;
+        const parts = items.map(c => ({ v: wrap(c.value, cw - 6, top ? 10 : 15), s: wrap(c.sub, cw - 6, 7.5), n: c.note ? wrap(c.note, cw - 6, 7.5) : [] }));
+        const h = Math.max(...parts.map(p => 9 + p.v.length * (top ? 4.4 : 6.5) + (p.s.length + p.n.length) * 3.3));
+        need(h + 3);
+        items.forEach((c, i) => {
+          const x = L + i * (cw + gap), p = parts[i];
+          doc.setDrawColor(219, 227, 234); doc.roundedRect(x, y, cw, h, 1.5, 1.5, 'S');
+          if (top) { doc.setFillColor(...rgb(M_TEAL)); doc.rect(x + .5, y, cw - 1, 1.2, 'F'); }
+          write(c.label, x + 3, { size: 7.5, color: '#64748b', y: y + 5 });
+          write(p.v, x + 3, { size: top ? 10 : 15, bold: true, color: c.tone && BADGE[c.tone] ? BADGE[c.tone][1] : M_DARK, y: y + (top ? 10 : 12) });
+          const after = y + (top ? 10 : 12) + (p.v.length - 1) * (top ? 4.4 : 6.5) + 4.5;
+          write(p.s.concat(p.n), x + 3, { size: 7.5, color: '#475569', y: after });
+        });
+        y += h + 3;
+      };
+      cardRow(m.cards);
+
+      m.sections.forEach((s, i) => {
+        if (s.brk && y > 20) { doc.addPage(); y = 15; }
+        need(30);
+        y += 6;
+        write(`${i + 1}. ${s.title}`, L, { size: 12, bold: true, color: M_DARK });
+        doc.setDrawColor(...rgb(M_TEAL)); doc.setLineWidth(.6); doc.line(L, y + 1.8, L + W, y + 1.8); doc.setLineWidth(.2);
+        y += 7;
+        s.blocks.forEach((b, j) => {
+          if (b.t === 'h') {
+            const nx = s.blocks.slice(j + 1, j + 3).find(x => x.t === 'chart' || x.t === 'table');
+            need(!nx ? 20 : nx.t === 'chart' ? nx.h * W / Math.max(nx.w, 680) + 14 : Math.min(60, 14 + nx.rows.length * 7));
+            y += 2; write(b.text, L, { size: 10, bold: true }); y += 3;
+          } else if (b.t === 'p') {
+            const lines = wrap(b.text, W, 8.5); need(lines.length * 4 + 2);
+            write(lines, L, { size: 8.5, color: '#475569', y: y + 2 }); y += lines.length * 3.7 + 3;
+          } else if (b.t === 'ul') {
+            b.items.forEach(item => {
+              const lines = wrap(item, W - 6, 9.5); need(lines.length * 4.2 + 1);
+              write('•', L + 1, { y: y + 2.5 }); write(lines, L + 5, { y: y + 2.5 }); y += lines.length * 4.2 + .8;
+            });
+          } else if (b.t === 'chart') {
+            let w = W * b.w / 680, h = b.h * w / b.w;
+            if (h > 130) { w *= 130 / h; h = 130; }
+            need(h + 2); doc.addImage(b.img, 'PNG', L, y, w, h, undefined, 'FAST'); y += h + 2;
+          } else if (b.t === 'cards') {
+            cardRow(b.items, true);
+          } else if (b.t === 'sign') {
+            need(b.lines.length * 10 + 6); y += 6;
+            b.lines.forEach(l => { y += 9; write(l, L); });
+          } else {
+            need(20);
+            doc.autoTable({
+              startY: y, margin: { left: L, right: L, top: 15, bottom: 16 }, theme: 'plain',
+              head: [b.head], body: b.rows.map(r => r.map(v => b.blank ? '' : fmtCell(v))),
+              styles: { fontSize: 8, cellPadding: 1.6, textColor: [30, 41, 59], lineColor: [219, 227, 234], lineWidth: { bottom: .2 }, overflow: 'linebreak', minCellHeight: b.blank ? 9 : 0 },
+              headStyles: { fillColor: [230, 242, 241], fontStyle: 'bold' },
+              columnStyles: Object.fromEntries(b.w.map((w, k) => [k, { cellWidth: W * w / 100 }])),
+              rowPageBreak: 'avoid',
+              didParseCell: d => {
+                const tone = d.section === 'body' && d.column.index === b.badge && BADGE[d.cell.raw];
+                if (tone) { d.cell.styles.fillColor = rgb(tone[0]); d.cell.styles.textColor = rgb(tone[1]); d.cell.styles.fontStyle = 'bold'; }
+              }
+            });
+            y = doc.lastAutoTable.finalY + 3;
+          }
+        });
+      });
+      const pages = doc.internal.getNumberOfPages();
+      for (let p = 1; p <= pages; p++) {
+        doc.setPage(p);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(100, 116, 139);
+        doc.text(`Page ${p} of ${pages}`, 105, 290, { align: 'center' });
+      }
+      doc.save(`${m.fileName}.pdf`);
+    }
+
+    let wordLibLoading = null;
+    function loadWordLib() {
+      if (window.docx) return Promise.resolve(window.docx);
+      if (!wordLibLoading) wordLibLoading = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = WORD_LIB_URL;
+        s.onload = () => window.docx ? resolve(window.docx) : reject(new Error('Word library did not load'));
+        s.onerror = () => { wordLibLoading = null; s.remove(); reject(new Error('Word library did not load')); };
+        document.head.appendChild(s);
+      });
+      return wordLibLoading;
+    }
+
+    function wordDocument(d, m) {
+      const FULL = 10206; // A4 width less 1.5 cm margins, in twentieths of a point
+      const hex = c => c.slice(1);
+      const run = (text, o = {}) => new d.TextRun({ text, bold: o.bold, size: (o.size || 9.5) * 2, color: hex(o.color || '#1e293b'), font: 'Arial' });
+      const para = (text, o = {}) => new d.Paragraph({ children: [run(text, o)], spacing: { before: o.before || 0, after: o.after ?? 80 }, keepNext: o.keepNext, keepLines: true, pageBreakBefore: o.pageBreak,
+        shading: o.fill ? { fill: hex(o.fill), type: d.ShadingType.CLEAR, color: 'auto' } : undefined });
+      const line = { style: d.BorderStyle.SINGLE, size: 4, color: 'DBE3EA' }, none = { style: d.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+      const cell = (children, width, o = {}) => new d.TableCell({
+        children, width: { size: width, type: d.WidthType.DXA }, margins: { top: 50, bottom: 50, left: 90, right: 90 },
+        shading: o.fill ? { fill: hex(o.fill), type: d.ShadingType.CLEAR, color: 'auto' } : undefined,
+        borders: o.box ? { top: { style: d.BorderStyle.SINGLE, size: o.top ? 24 : 4, color: o.top ? hex(M_TEAL) : 'DBE3EA' }, bottom: line, left: line, right: line }
+          : { top: none, left: none, right: none, bottom: line }
+      });
+      const table = (rows, widths) => new d.Table({ rows, columnWidths: widths, width: { size: FULL, type: d.WidthType.DXA }, layout: d.TableLayoutType.FIXED });
+      const cardRow = (items, top) => {
+        const w = Math.floor(FULL / items.length);
+        return table([new d.TableRow({ cantSplit: true, children: items.map(c => cell([
+          para(c.label, { size: 7.5, color: '#64748b', after: 20 }),
+          para(c.value, { size: top ? 10 : 15, bold: true, color: c.tone && BADGE[c.tone] ? BADGE[c.tone][1] : M_DARK, after: 20 }),
+          para(c.sub, { size: 7.5, color: '#475569', after: 0 }),
+          ...(c.note ? [para(c.note, { size: 7.5, color: '#475569', after: 0 })] : [])
+        ], w, { box: true, top })) })], items.map(() => w));
+      };
+      const data = url => Uint8Array.from(atob(url.split(',')[1]), ch => ch.charCodeAt(0));
+      const block = b => {
+        if (b.t === 'h') return [para(b.text, { size: 10, bold: true, before: 160, keepNext: true })];
+        if (b.t === 'p') return [para(b.text, { size: 8.5, color: '#475569', keepNext: true })];
+        if (b.t === 'ul') return b.items.map(i => new d.Paragraph({ children: [run(i)], bullet: { level: 0 }, spacing: { after: 40 } }));
+        if (b.t === 'chart') {
+          let w = 680 * b.w / 680, h = b.h;
+          if (h > 480) { w *= 480 / h; h = 480; }
+          return [new d.Paragraph({ children: [new d.ImageRun({ data: data(b.img), transformation: { width: Math.round(w), height: Math.round(h) } })], spacing: { after: 120 } })];
+        }
+        if (b.t === 'cards') return [cardRow(b.items, true)];
+        if (b.t === 'sign') return b.lines.map(l => para(l, { before: 360 }));
+        const widths = b.w.map(p => Math.floor(FULL * p / 100));
+        const head = new d.TableRow({ tableHeader: true, cantSplit: true, children: b.head.map((h, i) => cell([para(h, { size: 8, bold: true, after: 0, keepNext: true })], widths[i], { fill: '#e6f2f1' })) });
+        const body = b.rows.map(r => new d.TableRow({ cantSplit: true, height: b.blank ? { value: 500, rule: d.HeightRule.ATLEAST } : undefined, children: r.map((v, i) => {
+          const tone = i === b.badge && BADGE[v];
+          return cell([para(b.blank ? '' : fmtCell(v), { size: 8, bold: !!tone, color: tone ? tone[1] : undefined, after: 0 })], widths[i], { fill: tone ? tone[0] : undefined, box: b.blank });
+        }) }));
+        return [table([head, ...body], widths), para('', { size: 4, after: 0 })];
+      };
+      const children = [
+        para(m.kicker, { size: 9, color: '#d5e8ea', fill: M_DARK, after: 0 }),
+        para(m.title, { size: 17, bold: true, color: '#ffffff', fill: M_DARK, after: 0 }),
+        para(m.meta, { size: 9, color: '#d5e8ea', fill: M_DARK, after: 160 }),
+        cardRow(m.cards)
+      ];
+      m.sections.forEach((s, i) => {
+        children.push(new d.Paragraph({
+          children: [run(`${i + 1}. ${s.title}`, { size: 12, bold: true, color: M_DARK })], heading: d.HeadingLevel.HEADING_2,
+          pageBreakBefore: !!s.brk, keepNext: true, spacing: { before: s.brk ? 0 : 240, after: 120 },
+          border: { bottom: { style: d.BorderStyle.SINGLE, size: 12, color: hex(M_TEAL), space: 2 } }
+        }));
+        s.blocks.forEach(b => children.push(...block(b)));
+      });
+      return new d.Document({ styles: { default: { document: { run: { size: 16, font: 'Arial' } } } }, sections: [{
+        properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 850, bottom: 850, left: 850, right: 850 } } },
+        footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ children: ['Page ', d.PageNumber.CURRENT, ' of ', d.PageNumber.TOTAL_PAGES], size: 16, color: '64748B' })] })] }) },
+        children
+      }] });
+    }
+
+    async function monthlyWord(m) {
+      const d = await loadWordLib();
+      const blob = await d.Packer.toBlob(wordDocument(d, m));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${m.fileName}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+
+    function monthlyExcel(m) {
+      const wb = XLSX.utils.book_new();
+      const add = (name, rows, widths) => {
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = widths.map(wch => ({ wch }));
+        XLSX.utils.book_append_sheet(wb, ws, name);
+      };
+      // Sheet cells keep numbers as numbers so they can be totalled
+      const rowsOf = s => s.blocks.flatMap(b => b.t === 'h' ? [[], [b.text]] : b.t === 'p' ? [[b.text]] : b.t === 'ul' ? b.items.map(i => [i])
+        : b.t === 'table' ? [b.head, ...b.rows.map(r => r.map(v => v === null ? 'n/a' : v))] : b.t === 'sign' ? [[], ...b.lines.map(l => [l])]
+        : b.t === 'cards' ? b.items.map(c => [c.label, c.value, c.sub, c.note || '']) : []);
+      const by = title => m.sections.find(s => s.title === title);
+      add('Summary', [[m.title], [m.meta], [], ...m.cards.map(c => [c.label, c.value, c.sub]), [], ...rowsOf(by('Summary')), [], ...rowsOf(by('Key observations'))], [36, 18, 18, 12, 16]);
+      add('Best performers', rowsOf(by('Best performers of the month')), [24, 38, 24, 14, 10, 18, 8]);
+      if (by('District performance')) add('Districts', [by('District performance').blocks[2].head, ...by('District performance').blocks[2].rows.map(r => r.map(v => v === null ? 'n/a' : v))], [30, 8, 18, 20, 16, 18, 14]);
+      if (by('Most improved and most declined sites')) add('Most changed', rowsOf(by('Most improved and most declined sites')), [40, 28, 16, 16, 10]);
+      add('Silent sites', [['Facility', 'Site', 'District', 'Weeks silent', 'Last synced', 'Last follow-up'], ...m.silentAll], [36, 36, 28, 14, 22, 60]);
+      add('All sites', [m.allHead, ...m.allSites.map(r => r.map(v => v === null ? 'n/a' : v))], [36, 36, 8, 28, ...Array(14).fill(14)]);
+      add('Method and sign off', [...rowsOf(by('Comments and actions')), [], ...rowsOf(by('How scores are calculated'))], [30, 40, 70, 16]);
+      XLSX.writeFile(wb, `${m.fileName}.xlsx`);
+    }
+
+    async function exportMonthly(kind) {
+      try {
+        if (kind === 'pdf' && !(window.jspdf && window.jspdf.jsPDF)) return showToast('PDF library still loading...');
+        if (kind === 'xlsx' && typeof XLSX === 'undefined') return showToast('Excel library loading...');
+        const m = buildMonthlyModel();
+        if (!m) return showToast('No data for these filters.');
+        if (kind === 'pdf') monthlyPdf(m);
+        else if (kind === 'docx') await monthlyWord(m);
+        else monthlyExcel(m);
+        showToast(`Downloaded ${m.fileName}.${kind}`);
+        logUserActivity('Monthly report export', `${m.fileName}.${kind}`);
+      } catch (e) {
+        console.error(e);
+        showToast(kind === 'docx' ? 'Could not create the Word file. Check the internet connection.' : 'Could not create the report.');
+      }
+    }
+
+    // Shows the monthly controls and hides the ones that do not apply to this report
+    function showMonthlyControls(on) {
+      const toggle = (id, hide) => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', hide); };
+      toggle('monthlyControls', !on);
+      toggle('monthlyPreview', !on);
+      toggle('reportExportWordBtn', !on);
+      toggle('reportExportPngBtn', on);
+      toggle('reportVizDropdownBtn', on);
+      toggle('reportFilterPeriodType', on);
+      if (on) ['reportPivotWrap', 'reportChartWrap', 'reportMetricSelect', 'reportKpiGroupBy', 'reportFilterRelativePeriod', 'reportFilterFixedWrap', 'reportFilterDayWrap'].forEach(id => toggle(id, true));
+      else {
+        const p = state.reportFilters.periodType;
+        toggle('reportFilterRelativePeriod', p !== 'relative');
+        toggle('reportFilterFixedWrap', p !== 'fixed');
+        toggle('reportFilterDayWrap', p !== 'day');
+      }
+    }
+
+    function renderMonthlyReport() {
+      showMonthlyControls(true);
+      const { keys, month, compare } = monthlySelection();
+      const option = (v, label, sel) => `<option value="${escHtml(v)}"${v === sel ? ' selected' : ''}>${escHtml(label)}</option>`;
+      document.getElementById('monthlyMonth').innerHTML = [...keys].reverse().map(k => option(k, monthLabel(k), month)).join('');
+      document.getElementById('monthlyCompare').innerHTML = keys.filter(k => k < month).reverse().map(k => option(k, monthLabel(k), compare)).join('') + option('none', 'No comparison', compare);
+      document.getElementById('monthlyCommonOnly').checked = monthlyUi.commonOnly;
+      document.getElementById('monthlyCommonOnly').disabled = compare === 'none';
+      const m = buildMonthlyModel();
+      document.getElementById('reportBannerTitle').textContent = `Monthly Performance Report: ${monthLabel(month)}`;
+      document.getElementById('reportBannerCount').textContent = m ? `${m.allSites.length} sites` : '0 sites';
+      document.getElementById('monthlyPreview').innerHTML = m ? monthlyHtml(m) : '<p style="font-size:12px;color:#475569">No data for these filters.</p>';
+    }
+
     function renderReports() {
+      if (state.reportType === 'monthly') { renderMonthlyReport(); return; }
+      showMonthlyControls(false);
       const hasHospital = state.reportFilters.facilityTypes.includes('Hospital');
       if (!hasHospital && state.reportKpiGroupBy === 'facility') state.reportKpiGroupBy = 'dispensary';
       const ds = buildReportDataset();
@@ -9873,7 +10652,17 @@ function getFilteredRecords(ignoreWeek = false) {
         });
       });
 
+      document.getElementById('monthlyMonth').addEventListener('change', e => {
+        monthlyUi.month = e.target.value;
+        monthlyUi.compare = 'auto';
+        renderReports();
+      });
+      document.getElementById('monthlyCompare').addEventListener('change', e => { monthlyUi.compare = e.target.value; renderReports(); });
+      document.getElementById('monthlyCommonOnly').addEventListener('change', e => { monthlyUi.commonOnly = e.target.checked; renderReports(); });
+      document.getElementById('reportExportWordBtn').addEventListener('click', () => exportMonthly('docx'));
+
       document.getElementById('reportExportExcelBtn').addEventListener('click', () => {
+        if (state.reportType === 'monthly') return exportMonthly('xlsx');
         if (typeof XLSX === 'undefined') { showToast('Excel library loading...'); return; }
         const ds = buildReportDataset();
         const wb = XLSX.utils.book_new();
@@ -9906,6 +10695,7 @@ function getFilteredRecords(ignoreWeek = false) {
       });
 
       document.getElementById('reportExportPdfBtn').addEventListener('click', () => {
+        if (state.reportType === 'monthly') return exportMonthly('pdf');
         if (!window.jspdf || !window.jspdf.jsPDF) { showToast('PDF library still loading...'); return; }
         const ds = buildReportDataset();
         const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
